@@ -3,66 +3,155 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="An educational symptom checker demo. Not a medical device.">
   <title>Educational Symptom Checker</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      root.classList.add("js");
+      try {
+        var saved = localStorage.getItem("symptom-checker-theme");
+        if (saved === "light" || saved === "dark") {
+          root.dataset.theme = saved;
+        }
+      } catch (error) {}
+    })();
+  </script>
 </head>
 <body>
-  <main class="card">
-    <p class="eyebrow">Educational project</p>
-    <h1>Symptom checker</h1>
-    <p>Select the symptoms you want to include. This tool does not diagnose illness.</p>
-    {% if error %}
-      <p class="notice error" role="alert">{{ error }}</p>
-    {% endif %}
-    {% if not model_available %}
-      <p class="notice" role="status">Model not trained yet. Add your dataset to <code>data/raw/</code>, then follow the README training steps.</p>
-    {% else %}
-      <form action="{{ url_for('predict') }}" method="post">
-        <fieldset>
-          <legend>Symptoms</legend>
-          <div class="symptom-list">
-          {% for symptom in symptoms %}
-            <label><input type="checkbox" name="symptoms" value="{{ symptom }}" {% if symptom in selected_symptoms|default([]) %}checked{% endif %}> {{ symptom|replace('_', ' ')|title }}</label>
-          {% endfor %}
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-mauve"></span>
+    <span class="orb orb-blue"></span>
+    <span class="orb orb-teal"></span>
+  </div>
+
+  <div class="shell">
+    <header class="masthead">
+      <div class="masthead-copy">
+        <p class="eyebrow">Educational project</p>
+        <h1>Symptom checker</h1>
+        <p class="tagline">Pick symptoms, see the model's top dataset labels, and get an editorial “which specialist” suggestion only when the score clears the confidence gate.</p>
+      </div>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme" title="Toggle colour theme">
+        <span class="theme-glyph" aria-hidden="true"></span>
+      </button>
+    </header>
+
+    <main class="layout">
+      <section class="panel glass form-panel" aria-labelledby="symptoms-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="symptoms-heading">Choose symptoms</h2>
+            <p class="hint">Search or scroll the list. More symptoms usually means a more confident result.</p>
           </div>
-        </fieldset>
-        <button type="submit">Get an educational prediction</button>
-      </form>
-      {% if care %}
-        <section class="care care-{{ care.kind }}" aria-live="polite">
-          <p class="care-title">{{ care.title }}</p>
-          {% if care.kind == 'specialty' and care.specialty %}
-            <p class="care-specialty">{{ care.specialty }}</p>
-          {% endif %}
-          <p class="care-message">{{ care.message }}</p>
-          <p class="care-caveat">{{ care.caveat }}</p>
-        </section>
-      {% endif %}
-      {% if predictions %}
-        <section class="result" aria-live="polite">
-          <h2>Top dataset labels</h2>
-          <p class="result-note">The model's three highest scores for the selected symptoms. These are not diagnoses or medical probabilities.</p>
-          <ol class="prediction-list">
-          {% for item in predictions %}
-            <li class="prediction{% if loop.first %} prediction-first{% endif %}">
-              <div class="prediction-head">
-                <span class="prediction-label">{{ item.label }}</span>
-                {% if item.probability is not none %}
-                  <span class="prediction-score">{{ (item.probability * 100)|round(1) }}%</span>
-                {% endif %}
+          <p class="count-pill" data-selected-count aria-live="polite"{% if not model_available %} hidden{% endif %}>{{ selected_symptoms|default([])|length }} selected</p>
+        </div>
+
+        {% if error %}
+          <p class="notice error" role="alert">{{ error }}</p>
+        {% endif %}
+
+        {% if not model_available %}
+          <p class="notice" role="status">Model not trained yet. Add your dataset to <code>data/raw/</code>, then follow the README training steps.</p>
+        {% else %}
+          <form action="{{ url_for('predict') }}" method="post" data-symptom-form>
+            <div class="search-row">
+              <label class="search">
+                <span class="sr-only">Search symptoms</span>
+                <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="11" cy="11" r="6.5"></circle>
+                  <path d="M16 16l4.5 4.5"></path>
+                </svg>
+                <input id="symptom-search" type="search" placeholder="Search symptoms…" autocomplete="off" data-symptom-search>
+              </label>
+              <button class="ghost-button" type="button" data-clear-selection{% if not selected_symptoms|default([]) %} hidden{% endif %}>Clear</button>
+            </div>
+
+            <div class="selected-tray" data-selected-tray hidden>
+              <span class="tray-label">Selected</span>
+              <div class="tray-chips" data-tray-chips></div>
+            </div>
+
+            <fieldset>
+              <legend class="sr-only">Symptoms</legend>
+              <div class="symptom-list" data-symptom-list>
+              {% for symptom in symptoms %}
+                <label class="symptom" data-symptom="{{ symptom }}" data-name="{{ symptom|replace('_', ' ')|title }}">
+                  <input type="checkbox" name="symptoms" value="{{ symptom }}" {% if symptom in selected_symptoms|default([]) %}checked{% endif %}>
+                  <span class="symptom-name">{{ symptom|replace('_', ' ')|title }}</span>
+                </label>
+              {% endfor %}
               </div>
-              {% if item.probability is not none %}
-                <div class="confidence" aria-hidden="true">
-                  <span style="width: {{ (item.probability * 100)|round(1) }}%"></span>
+              <p class="empty-filter" data-no-matches hidden>No symptoms match that search.</p>
+            </fieldset>
+
+            <div class="form-actions">
+              <p class="privacy-note">Nothing is stored. This demo does not collect symptom data.</p>
+              <button class="primary-button" type="submit">Get an educational prediction</button>
+            </div>
+          </form>
+        {% endif %}
+      </section>
+
+      <aside class="panel glass result-panel" id="results" data-has-result="{{ 'true' if care else 'false' }}" aria-labelledby="results-heading" tabindex="-1">
+        <div class="panel-head">
+          <div>
+            <h2 id="results-heading">Result</h2>
+            <p class="hint">A model score is not a probability of illness.</p>
+          </div>
+        </div>
+
+        {% if care %}
+          <section class="care care-{{ care.kind }}">
+            <p class="care-kicker">{{ care.title }}</p>
+            {% if care.kind == 'specialty' and care.specialty %}
+              <p class="care-specialty">{{ care.specialty }}</p>
+            {% endif %}
+            <p class="care-message">{{ care.message }}</p>
+            <p class="care-caveat">{{ care.caveat }}</p>
+          </section>
+        {% endif %}
+
+        {% if predictions %}
+          <section class="predictions" aria-labelledby="predictions-heading">
+            <div class="predictions-head">
+              <h3 id="predictions-heading">Top dataset labels</h3>
+              <span class="score-note">model score</span>
+            </div>
+            <ol class="prediction-list">
+            {% for item in predictions %}
+              <li class="prediction{% if loop.first %} prediction-first{% endif %}">
+                <div class="prediction-head">
+                  <span class="prediction-label">{{ item.label }}</span>
+                  {% if item.probability is not none %}
+                    <span class="prediction-score">{{ (item.probability * 100)|round(1) }}%</span>
+                  {% endif %}
                 </div>
-              {% endif %}
-            </li>
-          {% endfor %}
-          </ol>
-        </section>
-      {% endif %}
-    {% endif %}
-    <aside class="disclaimer"><strong>Medical disclaimer:</strong> This is a student demonstration, not medical advice or a diagnosis. Do not use it to make healthcare decisions. Contact a qualified healthcare professional about health concerns; seek emergency help for urgent symptoms.</aside>
-  </main>
+                {% if item.probability is not none %}
+                  <div class="confidence" aria-hidden="true">
+                    <span style="width: {{ (item.probability * 100)|round(1) }}%"></span>
+                  </div>
+                {% endif %}
+              </li>
+            {% endfor %}
+            </ol>
+          </section>
+        {% endif %}
+
+        {% if not care and not predictions %}
+          <div class="empty-state">
+            <p class="empty-title">No result yet</p>
+            <p>Select symptoms and run the checker. The care suggestion appears only when the model clears its confidence gate.</p>
+          </div>
+        {% endif %}
+      </aside>
+    </main>
+
+    <aside class="disclaimer glass-soft"><strong>Medical disclaimer:</strong> This is a student demonstration, not medical advice or a diagnosis. Do not use it to make healthcare decisions. Contact a qualified healthcare professional about health concerns; seek emergency help for urgent symptoms.</aside>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </body>
 </html>
