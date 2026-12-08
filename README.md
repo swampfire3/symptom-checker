@@ -104,6 +104,8 @@ curl -s http://127.0.0.1:5000/predict \
 
 The response keeps `prediction` as the top label for compatibility and adds `predictions`, a ranked list of up to three `{"label", "probability"}` entries, plus `care`. The `care` object contains `kind` (`specialty`, `emergency`, `uncertain`, or `unavailable`), the gated `label`, `probability`, and `specialty` (when one applies), a `reason` code, display-ready `title` and `message` text, and the `caveat` disclaimer, so JSON clients can show the same educational framing as the page.
 
+For a one-page run sheet to share with teammates, see [`docs/DEMO.md`](docs/DEMO.md).
+
 ## Tests
 
 ```bash
@@ -122,6 +124,7 @@ GitHub Actions runs the same test suite on Python 3.12 and 3.14 for every push t
 - `src/care.py`: interface copy for each care-gate outcome.
 - `scripts/reliability_eval.py`: regenerates the care-layer reliability tables.
 - `docs/reliability.md`: measured coverage, accuracy, and the chosen thresholds.
+- `docs/DEMO.md`: one-page run sheet for teammates and reviewers.
 - `train_model.py`: audit, benchmark, evaluate, and save workflow.
 - `templates/` and `static/`: browser interface and styling.
 - `tests/`: preprocessing, modeling, bundle, CLI, care-gate, rendering, and request-validation checks.
