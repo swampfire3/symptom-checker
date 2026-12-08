@@ -75,6 +75,31 @@ def test_home_page_explains_missing_model(tmp_path, monkeypatch):
     assert b"Medical disclaimer" in response.data
 
 
+def test_home_page_renders_search_and_theme_controls(monkeypatch):
+    app.config["TESTING"] = True
+    monkeypatch.setattr(app_module, "predictor", StubPredictor())
+
+    response = app.test_client().get("/")
+
+    assert response.status_code == 200
+    assert b'id="symptom-search"' in response.data
+    assert b"data-theme-toggle" in response.data
+    assert b"data-symptom-list" in response.data
+    assert b"data-symptom-form" in response.data
+    assert b"data-selected-tray" in response.data
+    assert b'data-name="High Fever"' in response.data
+    assert b"0 selected" in response.data
+
+
+def test_static_assets_are_served():
+    client = app.test_client()
+
+    for path in ("/static/css/style.css", "/static/js/app.js"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.data
+
+
 def test_prediction_requires_symptom():
     app.config["TESTING"] = True
     response = app.test_client().post("/predict", json={"symptoms": []})
@@ -104,6 +129,7 @@ def test_form_prediction_renders_specialty_care(monkeypatch):
 
     assert response.status_code == 200
     assert b"Specialist to read about" in response.data
+    assert b"care care-specialty" in response.data
     assert b"Neurology" in response.data
     assert b"not a referral" in response.data
 
@@ -125,6 +151,7 @@ def test_form_prediction_renders_emergency_care(monkeypatch):
 
     assert response.status_code == 200
     assert b"Urgent care may be appropriate" in response.data
+    assert b"care care-emergency" in response.data
     assert b"emergency services" in response.data
     assert b"Heart attack" in response.data
     assert b"Specialist to read about" not in response.data
@@ -142,6 +169,7 @@ def test_form_prediction_renders_insufficient_information(monkeypatch):
 
     assert response.status_code == 200
     assert b"Not enough confidence" in response.data
+    assert b"care care-uncertain" in response.data
     assert b"Specialist to read about" not in response.data
 
 
@@ -157,6 +185,7 @@ def test_uncalibrated_model_withholds_care_guidance(monkeypatch):
 
     assert response.status_code == 200
     assert b"Care suggestions are unavailable" in response.data
+    assert b"care care-unavailable" in response.data
     assert b"not been calibrated" in response.data
     assert b"Neurology" not in response.data
 

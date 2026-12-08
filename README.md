@@ -90,7 +90,9 @@ Above that list, the page shows one of four care-suggestion states:
 - **uncertain** — the score is below the gate, so no specialty is named;
 - **unavailable** — the bundle is not the calibrated random-forest build, so care guidance is withheld.
 
-The panel never claims a diagnosis or referral, and it abstains most of the time on short symptom lists. `src/specialties.py` holds the gate, `src/care.py` holds the interface copy, and `docs/reliability.md` explains the thresholds. Validation errors stay on the page so selections can be corrected. Debug mode is for local development only.
+The panel never claims a diagnosis or referral, and it abstains most of the time on short symptom lists. `src/specialties.py` holds the gate, `src/care.py` holds the interface copy, and `docs/reliability.md` explains the thresholds.
+
+The page also has a symptom search box, a removable tray of selected symptoms, and a Catppuccin dark/light theme toggle (stored under `symptom-checker-theme` in `localStorage`). Search and the tray are progressive enhancements: the checkboxes, form, and results work without JavaScript. Validation errors stay on the page so selections can be corrected. Debug mode is for local development only.
 
 For a JSON response:
 
