@@ -6,6 +6,15 @@ A student project that demonstrates a tree-based classifier behind a Flask inter
 
 ## Quickstart
 
+The fastest way is the run script for your system. On first use it creates `.venv`, installs the pinned packages, and trains the model (a few minutes); after that it starts the app straight away at http://127.0.0.1:5000. Both need Python 3.12 or newer.
+
+| System | Run |
+| --- | --- |
+| Windows | Double-click `run_windows.bat`, or run `run_windows.bat` in Command Prompt or PowerShell |
+| Linux or macOS | `./run_linux.sh` (or `bash run_linux.sh`); set `PYTHON=python3.13` to choose an interpreter |
+
+Press Ctrl+C in the window to stop the app. To do the steps yourself instead:
+
 ```bash
 git clone https://github.com/swampfire3/symptom-checker.git
 cd symptom-checker

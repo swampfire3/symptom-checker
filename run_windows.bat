@@ -7,16 +7,22 @@ rem model (a few minutes). Later runs start the app straight away.
 setlocal
 cd /d "%~dp0"
 
-rem Prefer the Python launcher (py) when it is installed.
-where py >nul 2>nul
-if %errorlevel%==0 (set "PY=py -3") else (set "PY=python")
-
-%PY% -c "import sys; sys.exit(sys.version_info < (3, 12))" >nul 2>nul
-if errorlevel 1 (
-    echo Python 3.12 or newer is required. Install it from https://www.python.org/downloads/
+rem Find Python 3.12 or newer: the py launcher, then python on PATH, then the
+rem standard install folders (for installs where "Add to PATH" was not ticked;
+rem the "python" Microsoft Store placeholder fails the check and is skipped).
+set "PY="
+set "CHECK=import sys; sys.exit(sys.version_info < (3, 12))"
+where py >nul 2>nul && py -3 -c "%CHECK%" >nul 2>nul && set "PY=py -3"
+if not defined PY python -c "%CHECK%" >nul 2>nul && set "PY=python"
+if not defined PY for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%ProgramFiles%\Python3*") do (
+    if not defined PY if exist "%%~D\python.exe" "%%~D\python.exe" -c "%CHECK%" >nul 2>nul && set PY="%%~D\python.exe"
+)
+if not defined PY (
+    echo Python 3.12 or newer was not found. Install it from https://www.python.org/downloads/
     echo and tick "Add python.exe to PATH" during setup.
     goto :error
 )
+echo Using Python: %PY%
 
 if not exist ".venv\Scripts\python.exe" (
     echo Creating the virtual environment in .venv ...
