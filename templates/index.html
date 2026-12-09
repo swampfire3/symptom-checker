@@ -116,6 +116,30 @@
           </section>
         {% endif %}
 
+        {% if followups %}
+          <section class="followups" aria-labelledby="followups-heading">
+            <h3 id="followups-heading">Did you also have…?</h3>
+            <p class="hint">Adding one of these would change the result the most. Tick only symptoms you actually have.</p>
+            <ul class="followup-list">
+            {% for item in followups %}
+              <li class="followup">
+                <div class="followup-copy">
+                  <span class="followup-name">{{ item.symptom|replace('_', ' ')|title }}</span>
+                  <span class="followup-effect">{{ item.label }} would score {{ (item.probability * 100)|round(0)|int }}%</span>
+                </div>
+                <form action="{{ url_for('predict') }}" method="post">
+                  {% for symptom in selected_symptoms|default([]) %}
+                    <input type="hidden" name="symptoms" value="{{ symptom }}">
+                  {% endfor %}
+                  <input type="hidden" name="symptoms" value="{{ item.symptom }}">
+                  <button class="ghost-button" type="submit" aria-label="Add {{ item.symptom|replace('_', ' ')|title }} and check again">Add</button>
+                </form>
+              </li>
+            {% endfor %}
+            </ul>
+          </section>
+        {% endif %}
+
         {% if precautions %}
           <section class="precautions" aria-labelledby="precautions-heading">
             <h3 id="precautions-heading">General tips for {{ precautions.label }}</h3>

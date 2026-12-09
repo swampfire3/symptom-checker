@@ -96,6 +96,7 @@ The results also draw on the dataset's supporting CSVs, through `src/disease_inf
 
 - **What is…?** — each ranked label has a collapsible description.
 - **General tips** — the dataset's precautions for the top label, shown only in the **specialty** state. Medicines, vaccines, and home or herbal remedies are filtered out.
+- **Did you also have…?** — only in the **uncertain** state: up to three unselected symptoms, one per top candidate, that would raise that candidate's score the most (each candidate is scored with one extra symptom added, in one batched call). Each has an **Add** button that re-runs the check; it works without JavaScript. Personal-history items such as alcohol history or unsterile injections are never suggested.
 - **Why this label?** — for the top label, each selected symptom's contribution in percentage points, found by re-scoring with that one symptom removed (leave-one-out). Blue bars push the label up, peach bars pull it down. It describes how the model reacts, not medical reasoning, and is collapsed on urgent-care results.
 - **Symptom severity** — a 7-step meter set by the highest dataset weight (1–7) among the selected symptoms: 1–3 low, 4–5 moderate, 6–7 high, with a per-symptom breakdown. It is not a triage score. It is hidden in the **emergency** state so a "low" band never sits beside an urgent-care message.
 
@@ -111,7 +112,7 @@ curl -s http://127.0.0.1:5000/predict \
 
 The response keeps `prediction` as the top label for compatibility and adds `predictions`, a ranked list of up to three `{"label", "probability"}` entries, plus `care`. The `care` object contains `kind` (`specialty`, `emergency`, `uncertain`, or `unavailable`), the gated `label`, `probability`, and `specialty` (when one applies), a `reason` code, display-ready `title` and `message` text, and the `caveat` disclaimer, so JSON clients can show the same educational framing as the page.
 
-Three more keys carry the supporting information: `descriptions` maps each ranked label to its description; `precautions` is `{"label", "items", "note"}` or `null` when the gate withholds tips; and `severity` is `{"level", "max_weight", "total", "scored", "unscored", "note"}` or `null` when no selected symptom has a weight or the result is an emergency. `explanation` is `{"label", "score", "contributions"}`, where each contribution is `{"symptom", "delta", "without", "width"}` (`delta` is on the 0–1 score scale), or `null` when the model gives no probabilities.
+Three more keys carry the supporting information: `descriptions` maps each ranked label to its description; `precautions` is `{"label", "items", "note"}` or `null` when the gate withholds tips; and `severity` is `{"level", "max_weight", "total", "scored", "unscored", "note"}` or `null` when no selected symptom has a weight or the result is an emergency. `explanation` is `{"label", "score", "contributions"}`, where each contribution is `{"symptom", "delta", "without", "width"}` (`delta` is on the 0–1 score scale), or `null` when the model gives no probabilities. `followups` is a list of `{"symptom", "label", "probability", "gain"}` in the uncertain state, otherwise `null`.
 
 ## Model dashboard
 
@@ -144,6 +145,7 @@ GitHub Actions runs the same test suite on Python 3.12 and 3.14 for every push t
 - `src/specialties.py`: editorial condition-to-specialty mapping and the confidence gate.
 - `src/care.py`: interface copy for each care-gate outcome.
 - `src/disease_info.py`: descriptions, filtered precautions, and severity from the supporting CSVs.
+- `src/followup.py`: "Did you also have…?" suggestions for uncertain results.
 - `src/explain.py`: leave-one-out explanation of the top label.
 - `src/dashboard.py`: view data for the `/dashboard` page, read from the saved bundle.
 - `scripts/reliability_eval.py`: regenerates the care-layer reliability tables.

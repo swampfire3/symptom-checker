@@ -71,6 +71,10 @@ def predict():
         predictions = analysis["predictions"]
         explanation = analysis.get("explanation")
         care = build_care(predictions, analysis["model_name"])
+        # Follow-up questions only help when the model is unsure.
+        followups = (
+            analysis.get("followups") or None if care["kind"] == "uncertain" else None
+        )
         details = disease_info.details(predictions, care)
         # A "low" severity band must never sit beside an urgent-care message.
         severity = (
@@ -94,6 +98,7 @@ def predict():
             precautions=details["precautions"],
             severity=severity,
             explanation=explanation,
+            followups=followups,
         )
     return _render_index(
         selected_symptoms=selected,
@@ -103,6 +108,7 @@ def predict():
         precautions=details["precautions"],
         severity=severity,
         explanation=explanation,
+        followups=followups,
     )
 
 
