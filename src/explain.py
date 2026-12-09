@@ -15,6 +15,7 @@ reasoning, and contributions do not add up to the total score because
 symptoms interact inside the model.
 """
 
+import numpy as np
 import pandas as pd
 
 from src.preprocessing import normalize_symptom
@@ -44,10 +45,16 @@ def explain_prediction(bundle, selected_symptoms, label):
         rows.append(
             {name: int(name in present and name != symptom) for name in feature_names}
         )
-    scores = model.predict_proba(pd.DataFrame(rows, columns=feature_names))
     # The explanation is optional; a model that answers in an unexpected
     # shape must not break the prediction it accompanies.
-    if len(scores) != len(rows):
+    try:
+        scores = np.asarray(
+            model.predict_proba(pd.DataFrame(rows, columns=feature_names)),
+            dtype=float,
+        )
+    except (TypeError, ValueError):
+        return None
+    if scores.shape != (len(rows), len(classes)):
         return None
     column = classes.index(label)
     full = float(scores[0][column])
@@ -65,3 +72,13 @@ def explain_prediction(bundle, selected_symptoms, label):
     for item in contributions:
         item["width"] = abs(item["delta"]) / peak
     return {"label": label, "score": full, "contributions": contributions}
+
+
+def format_points(delta):
+    """Format a score change (0-1 scale) as signed percentage points."""
+    points = float(delta) * 100
+    text = f"{abs(points):.0f}" if abs(points) >= 1 else f"{abs(points):.1f}"
+    if text in ("0", "0.0"):
+        return "0 pts"
+    sign = "+" if points > 0 else "−"
+    return f"{sign}{text} pts"

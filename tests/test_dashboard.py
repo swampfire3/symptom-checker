@@ -79,11 +79,16 @@ def test_confusion_matrix_cells_carry_intensity_and_diagonal_flag():
 
 
 def test_feature_importance_uses_forest_importances():
-    features = build_dashboard(make_bundle())["features"]
-    assert 1 <= len(features) <= 3
-    assert {f["name"] for f in features} <= set(FEATURES)
-    importances = [f["importance"] for f in features]
-    assert importances == sorted(importances, reverse=True)
+    bundle = make_bundle()
+    features = build_dashboard(bundle)["features"]
+    expected = sorted(
+        ((name, float(value)) for name, value in
+         zip(FEATURES, bundle["model"].feature_importances_) if value > 0),
+        key=lambda item: (-item[1], item[0]),
+    )
+    assert [(f["name"], f["importance"]) for f in features] == [
+        (name, pytest.approx(value)) for name, value in expected
+    ]
     assert features[0]["share"] == pytest.approx(1.0)
 
 
@@ -135,3 +140,46 @@ def test_checker_page_links_to_the_dashboard(monkeypatch):
     app.config["TESTING"] = True
     response = app.test_client().get("/")
     assert b'href="/dashboard"' in response.data
+
+
+def test_partial_holdout_metrics_do_not_break_the_dashboard():
+    bundle = make_bundle()
+    holdout = bundle["metrics"]["holdout"]
+    del holdout["macro_f1"]
+    del holdout["labels"]
+    data = build_dashboard(bundle)
+    assert data["holdout"]["accuracy"] == pytest.approx(0.75)
+    assert data["holdout"]["macro_f1"] is None
+    assert data["confusion"] is None
+
+
+def test_holdout_without_accuracy_is_hidden():
+    bundle = make_bundle()
+    bundle["metrics"]["holdout"] = {"test_rows": 4}
+    assert build_dashboard(bundle)["holdout"] is None
+
+
+def test_partial_holdout_page_renders(tmp_path, monkeypatch):
+    bundle = make_bundle()
+    del bundle["metrics"]["holdout"]["macro_f1"]
+    del bundle["metrics"]["holdout"]["labels"]
+    model_path = tmp_path / "model.joblib"
+    save_bundle(bundle, model_path)
+    monkeypatch.setattr(app_module, "predictor", Predictor(model_path))
+    app.config["TESTING"] = True
+    response = app.test_client().get("/dashboard")
+    assert response.status_code == 200
+    assert b"Macro F1" not in response.data
+    assert b"Confusion matrix" not in response.data
+
+
+def test_tree_importances_are_not_called_a_forest(tmp_path, monkeypatch):
+    from sklearn.tree import DecisionTreeClassifier
+
+    model_path = tmp_path / "model.joblib"
+    save_bundle(make_bundle(DecisionTreeClassifier(random_state=0), "tree_baseline"), model_path)
+    monkeypatch.setattr(app_module, "predictor", Predictor(model_path))
+    app.config["TESTING"] = True
+    body = app.test_client().get("/dashboard").data
+    assert b"Decision tree (baseline) model" in body
+    assert b"forest" not in body.split(b"Most important symptoms")[1]

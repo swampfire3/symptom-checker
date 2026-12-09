@@ -39,36 +39,45 @@ def _models(cross_validation, chosen):
     return models
 
 
+def _number(value):
+    return float(value) if isinstance(value, (int, float)) else None
+
+
 def _holdout(holdout):
-    if not holdout:
+    """Return holdout view data, skipping any field the bundle lacks."""
+    if not isinstance(holdout, dict) or _number(holdout.get("accuracy")) is None:
         return None
     matrix = holdout.get("confusion_matrix") or []
     correct = sum(row[index] for index, row in enumerate(matrix) if index < len(row))
-    test_rows = int(holdout.get("test_rows", 0))
-    per_class = [
-        {
-            "label": label,
-            "precision": float(detail["precision"]),
-            "recall": float(detail["recall"]),
-            "f1": float(detail["f1-score"]),
-            "support": int(detail["support"]),
-        }
-        for label, detail in (holdout.get("per_class") or {}).items()
-    ]
+    test_rows = int(holdout.get("test_rows") or 0)
+    per_class = []
+    for label, detail in (holdout.get("per_class") or {}).items():
+        try:
+            per_class.append({
+                "label": label,
+                "precision": float(detail["precision"]),
+                "recall": float(detail["recall"]),
+                "f1": float(detail["f1-score"]),
+                "support": int(detail["support"]),
+            })
+        except (KeyError, TypeError, ValueError):
+            continue
     return {
-        "accuracy": float(holdout["accuracy"]),
-        "macro_f1": float(holdout["macro_f1"]),
+        "accuracy": _number(holdout["accuracy"]),
+        "macro_f1": _number(holdout.get("macro_f1")),
         "test_rows": test_rows,
-        "misclassified": test_rows - correct if matrix else None,
+        "misclassified": test_rows - correct if matrix and test_rows else None,
         "per_class": per_class,
     }
 
 
 def _confusion(holdout):
-    if not holdout or not holdout.get("confusion_matrix"):
+    if not isinstance(holdout, dict) or not holdout.get("confusion_matrix"):
         return None
-    labels = [str(label) for label in holdout["labels"]]
+    labels = [str(label) for label in holdout.get("labels") or []]
     matrix = holdout["confusion_matrix"]
+    if len(labels) != len(matrix) or any(len(row) != len(labels) for row in matrix):
+        return None
     peak = max((count for row in matrix for count in row), default=0) or 1
     rows = []
     for row_index, (label, row) in enumerate(zip(labels, matrix)):
@@ -105,6 +114,19 @@ def _features(model, feature_names):
     ]
 
 
+DATASET_KEYS = ("csv_rows", "unique_rows", "duplicate_rows_removed",
+                "class_count", "feature_count")
+
+
+def _dataset(dataset):
+    """Return the audit numbers, or None if the bundle lacks any of them."""
+    if not isinstance(dataset, dict):
+        return None
+    if not all(isinstance(dataset.get(key), int) for key in DATASET_KEYS):
+        return None
+    return dataset
+
+
 def build_dashboard(bundle):
     """Return the dashboard's view data from a validated bundle."""
     metrics = bundle.get("metrics") or {}
@@ -112,7 +134,7 @@ def build_dashboard(bundle):
     return {
         "model_name": display_name(bundle["model_name"]),
         "trained_at": bundle.get("trained_at"),
-        "dataset": bundle.get("dataset") or {},
+        "dataset": _dataset(bundle.get("dataset")),
         "models": _models(metrics.get("cross_validation"), bundle["model_name"]),
         "holdout": _holdout(holdout),
         "confusion": _confusion(holdout),

@@ -1,5 +1,7 @@
 import pytest
 
+from src.predictor import ModelNotReadyError
+
 import app as app_module
 from app import app
 from src.explain import explain_prediction
@@ -81,7 +83,7 @@ def test_real_model_explains_the_uti_demo_case():
     predictor = Predictor()
     try:
         analysis = predictor.analyze(["bladder_discomfort", "continuous_feel_of_urine"])
-    except Exception:
+    except ModelNotReadyError:
         pytest.skip("trained model not available")
     explanation = analysis["explanation"]
     assert explanation["label"] == analysis["predictions"][0]["label"]
@@ -92,7 +94,7 @@ class ExplainingStub:
     symptoms = ["cough", "high_fever"]
     model_name = "random_forest"
 
-    def analyze(self, selected_symptoms, k=3):
+    def analyze(self, selected_symptoms, k=3, **_):
         return {
             "model_name": self.model_name,
             "predictions": [{"label": "Migraine", "probability": 0.75}],
@@ -152,3 +154,19 @@ def test_points_filter(delta, text):
     from app import format_points
 
     assert format_points(delta) == text
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        lambda rows: [[0.5]] * rows,  # too few columns
+        lambda rows: [0.5] * rows,  # one-dimensional
+        lambda rows: [["x", "y", "z"]] * rows,  # not numbers
+    ],
+)
+def test_returns_none_when_scores_are_malformed(answer):
+    class Malformed(AdditiveModel):
+        def predict_proba(self, features):
+            return answer(len(features))
+
+    assert explain_prediction(bundle(Malformed()), ["cough", "high_fever"], "Alpha") is None

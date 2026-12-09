@@ -95,10 +95,11 @@ The panel never claims a diagnosis or referral, and it abstains most of the time
 The results also draw on the dataset's supporting CSVs, through `src/disease_info.py`:
 
 - **What is…?** — each ranked label has a collapsible description.
-- **General tips** — the dataset's precautions for the top label, shown only in the **specialty** state. Medicines, vaccines, and home or herbal remedies are filtered out.
-- **Did you also have…?** — only in the **uncertain** state: up to three unselected symptoms, one per top candidate, that would raise that candidate's score the most (each candidate is scored with one extra symptom added, in one batched call). Each has an **Add** button that re-runs the check; it works without JavaScript. Personal-history items such as alcohol history or unsterile injections are never suggested.
+- **General tips** — the dataset's precautions for the top label, shown only in the **specialty** state. Only tips on an explicit allow list of general care (seeing a clinician, rest, fluids, hygiene, simple positions) are shown; medicines, vaccines, home or herbal remedies, and diet rules never are, even if added to the CSV later.
+- **Download PDF report** — below every result. It posts the selected symptoms to `POST /report`, which re-runs the same check and returns an A4 PDF (`symptom-report-YYYY-MM-DD.pdf`) with the disclaimer, symptoms entered, care result, ranked labels, explanation, and descriptions. Tips and severity appear under the same rules as on the page; follow-up suggestions are left out. The PDF is built in memory with [fpdf2](https://py-pdf.github.io/fpdf2/) and nothing is saved on the server.
+- **Did you also have…?** — only in the **uncertain** state, and never when the top label is an urgent-care condition: up to three unselected symptoms, one per top candidate, that would raise that candidate's score the most (each candidate is scored with one extra symptom added, in one batched call). Each has an **Add** button that re-runs the check; it works without JavaScript. Personal-history items such as alcohol history or unsterile injections are never suggested.
 - **Why this label?** — for the top label, each selected symptom's contribution in percentage points, found by re-scoring with that one symptom removed (leave-one-out). Blue bars push the label up, peach bars pull it down. It describes how the model reacts, not medical reasoning, and is collapsed on urgent-care results.
-- **Symptom severity** — a 7-step meter set by the highest dataset weight (1–7) among the selected symptoms: 1–3 low, 4–5 moderate, 6–7 high, with a per-symptom breakdown. It is not a triage score. It is hidden in the **emergency** state so a "low" band never sits beside an urgent-care message.
+- **Symptom severity** — a 7-step meter set by the highest dataset weight (1–7) among the selected symptoms: 1–3 low, 4–5 moderate, 6–7 high, with a per-symptom breakdown. It is not a triage score. It is hidden in the **emergency** state, and when the top label is an urgent-care condition that scored below the emergency gate, so a "low" band never sits beside an urgent-care message.
 
 The page also has a symptom search box, a removable tray of selected symptoms, and a Catppuccin dark/light theme toggle (stored under `symptom-checker-theme` in `localStorage`). Search and the tray are progressive enhancements: the checkboxes, form, and results work without JavaScript. Validation errors stay on the page so selections can be corrected. Debug mode is for local development only.
 
@@ -112,7 +113,7 @@ curl -s http://127.0.0.1:5000/predict \
 
 The response keeps `prediction` as the top label for compatibility and adds `predictions`, a ranked list of up to three `{"label", "probability"}` entries, plus `care`. The `care` object contains `kind` (`specialty`, `emergency`, `uncertain`, or `unavailable`), the gated `label`, `probability`, and `specialty` (when one applies), a `reason` code, display-ready `title` and `message` text, and the `caveat` disclaimer, so JSON clients can show the same educational framing as the page.
 
-Three more keys carry the supporting information: `descriptions` maps each ranked label to its description; `precautions` is `{"label", "items", "note"}` or `null` when the gate withholds tips; and `severity` is `{"level", "max_weight", "total", "scored", "unscored", "note"}` or `null` when no selected symptom has a weight or the result is an emergency. `explanation` is `{"label", "score", "contributions"}`, where each contribution is `{"symptom", "delta", "without", "width"}` (`delta` is on the 0–1 score scale), or `null` when the model gives no probabilities. `followups` is a list of `{"symptom", "label", "probability", "gain"}` in the uncertain state, otherwise `null`.
+Three more keys carry the supporting information: `descriptions` maps each ranked label to its description; `precautions` is `{"label", "items", "note"}` or `null` when the gate withholds tips; and `severity` is `{"level", "max_weight", "total", "scored", "unscored", "note"}` or `null` when no selected symptom has a weight or the top label is an urgent-care condition. `explanation` is `{"label", "score", "contributions"}`, where each contribution is `{"symptom", "delta", "without", "width"}` (`delta` is on the 0–1 score scale), or `null` when the model gives no probabilities. `followups` is a list of `{"symptom", "label", "probability", "gain"}` in the uncertain state (except for urgent-care labels), otherwise `null`. The supporting CSVs are optional display data: if one is missing or unreadable, or the model was trained on a different dataset (its recorded SHA-256 does not match `data/raw/dataset.csv`), these keys are empty or `null` and the check still succeeds.
 
 ## Model dashboard
 
@@ -145,6 +146,7 @@ GitHub Actions runs the same test suite on Python 3.12 and 3.14 for every push t
 - `src/specialties.py`: editorial condition-to-specialty mapping and the confidence gate.
 - `src/care.py`: interface copy for each care-gate outcome.
 - `src/disease_info.py`: descriptions, filtered precautions, and severity from the supporting CSVs.
+- `src/report.py`: builds the PDF report for `POST /report`.
 - `src/followup.py`: "Did you also have…?" suggestions for uncertain results.
 - `src/explain.py`: leave-one-out explanation of the top label.
 - `src/dashboard.py`: view data for the `/dashboard` page, read from the saved bundle.
@@ -170,6 +172,7 @@ See `CONTRIBUTING.md` for setup, branch, pull-request, and commit conventions.
 
 - **Code** — MIT; see `LICENSE`. This covers the Python source, tests, templates, static assets, CI configuration, and `requirements.txt`.
 - **Documentation** — CC BY-NC-SA 4.0; see `LICENSE-DOCS`. This covers the Markdown documentation and the prose inside it.
+- **Dependencies** — installed from PyPI under their own licenses and not vendored here. `fpdf2`, used for the PDF report, is LGPL-3.0 and is used unmodified.
 - **Dataset** — third-party content under CC BY-SA 4.0, not owned by this project; see `DATASET_ATTRIBUTION.md` for attribution and obligations.
 
 The documentation license is noncommercial. It does not make the model clinically valid, and the disclaimer below still applies to any use.

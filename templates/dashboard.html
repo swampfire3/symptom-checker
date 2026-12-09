@@ -50,6 +50,7 @@
     <p class="notice dash-caveat" role="note"><strong>Read this first:</strong> high scores here mean the dataset's unique symptom patterns are easy to tell apart. They are not clinical accuracy, and the model has never been tested on real patients.</p>
 
     <div class="dash-grid">
+      {% if ds %}
       <section class="panel glass dash-wide" aria-labelledby="audit-heading">
         <div class="panel-head">
           <div>
@@ -79,6 +80,7 @@
           </div>
         {% endif %}
       </section>
+      {% endif %}
 
       <section class="panel glass" aria-labelledby="models-heading">
         <div class="panel-head">
@@ -122,7 +124,9 @@
         </div>
         <dl class="kpi-row kpi-2">
           <div class="kpi"><dt>Accuracy</dt><dd>{{ (h.accuracy * 100)|round(1) }}%</dd></div>
+          {% if h.macro_f1 is not none %}
           <div class="kpi"><dt>Macro F1</dt><dd>{{ "%.2f"|format(h.macro_f1) }}</dd></div>
+          {% endif %}
           <div class="kpi"><dt>Rows tested</dt><dd>{{ h.test_rows }}</dd></div>
           {% if h.misclassified is not none %}
           <div class="kpi"><dt>Misclassified</dt><dd>{{ h.misclassified }}</dd></div>
@@ -174,7 +178,7 @@
         <div class="panel-head">
           <div>
             <h2 id="features-heading">Most important symptoms</h2>
-            <p class="hint">Top {{ data.features|length }} symptoms by the forest's split importance (share of the total). This shows what the model leans on, not what causes a disease.</p>
+            <p class="hint">Top {{ data.features|length }} symptoms by split importance in the {{ data.model_name }} model (share of the total). This shows what the model leans on, not what causes a disease.</p>
           </div>
         </div>
         <ul class="bar-list bar-list-features">
@@ -186,7 +190,7 @@
           </li>
         {% endfor %}
         </ul>
-        <p class="section-note">No single symptom dominates: the top one carries only {{ (data.features[0].importance * 100)|round(1) }}% of the importance, so the forest decides by combining many symptoms. That is also why one or two symptoms alone give low-confidence results.</p>
+        <p class="section-note">No single symptom dominates: the top one carries only {{ (data.features[0].importance * 100)|round(1) }}% of the importance, so the model decides by combining many symptoms. That is also why one or two symptoms alone give low-confidence results.</p>
       </section>
       {% endif %}
     </div>

@@ -211,7 +211,7 @@
         {% endif %}
 
         {% if explanation and explanation.contributions %}
-          <details class="explain"{% if not care or care.kind != 'emergency' %} open{% endif %}>
+          <details class="explain"{% if not care or (care.kind != 'emergency' and care.reason != 'emergency-low-confidence') %} open{% endif %}>
             <summary><h3>Why {{ explanation.label }}?</h3></summary>
             <p class="hint">How the score of {{ (explanation.score * 100)|round(1) }}% changes if you untick each symptom.</p>
             <ul class="contribution-list">
@@ -229,6 +229,16 @@
             </ul>
             <p class="section-note">Points are the drop in the model's score when that one symptom is removed. Negative means the label would score higher without it. This shows how the model reacts, not medical reasoning, and the points do not add up to the total because symptoms interact.</p>
           </details>
+        {% endif %}
+
+        {% if predictions %}
+          <form class="report-form" action="{{ url_for('report') }}" method="post">
+            {% for symptom in selected_symptoms|default([]) %}
+              <input type="hidden" name="symptoms" value="{{ symptom }}">
+            {% endfor %}
+            <button class="ghost-button report-button" type="submit">Download PDF report</button>
+            <p class="section-note">A PDF of this result, built on request. Nothing is saved on the server.</p>
+          </form>
         {% endif %}
 
         {% if not care and not predictions %}
