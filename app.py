@@ -66,10 +66,25 @@ def _metadata(call, fallback):
         return fallback
 
 
+def _is_urgent(care):
+    return care["kind"] == "emergency" or care.get("reason") == "emergency-low-confidence"
+
+
+def _wants_followups(care):
+    """Follow-ups are offered only on uncertain, non-urgent results."""
+    return care["kind"] == "uncertain" and not _is_urgent(care)
+
+
 def _run_check(selected):
     """Run the model and every gate once; shared by the page, JSON, and PDF."""
     try:
-        analysis = predictor.analyze(selected, k=3)
+        analysis = predictor.analyze(
+            selected,
+            k=3,
+            want_followups=lambda predictions, model_name: _wants_followups(
+                build_care(predictions, model_name)
+            ),
+        )
     except ModelNotReadyError as exc:
         raise CheckError(str(exc), 503) from exc
     except ValueError as exc:
@@ -79,7 +94,7 @@ def _run_check(selected):
     care = build_care(predictions, analysis["model_name"])
     # Any urgent-care message, even a low-scoring one, must stay the only
     # thing to act on: no severity band and no "add more symptoms" prompts.
-    urgent = care["kind"] == "emergency" or care.get("reason") == "emergency-low-confidence"
+    urgent = _is_urgent(care)
     # Descriptions, tips, and weights describe the bundled dataset only; a
     # model trained on another dataset gets none of them.
     matches = _metadata(
@@ -92,7 +107,7 @@ def _run_check(selected):
         if not urgent:
             severity = _metadata(lambda: disease_info.severity(selected), None)
     followups = None
-    if care["kind"] == "uncertain" and not urgent:
+    if _wants_followups(care):
         followups = analysis.get("followups") or None
     return {
         "model_name": analysis["model_name"],
