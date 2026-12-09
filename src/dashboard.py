@@ -1,0 +1,120 @@
+"""Turn a saved model bundle into view data for the dashboard page.
+
+Everything shown comes from the bundle that ``train_model.py`` saved: the
+dataset audit, the cross-validation comparison, the holdout evaluation, and the
+fitted model itself (for feature importance). Nothing is recomputed here, so
+the page always describes the exact model the checker is using.
+"""
+
+MODEL_DISPLAY_NAMES = {
+    "random_forest": "Random forest",
+    "logreg": "Logistic regression",
+    "knn_jaccard": "KNN (Jaccard, k=1)",
+    "tree_baseline": "Decision tree (baseline)",
+}
+
+TOP_FEATURES = 15
+
+
+def display_name(key):
+    return MODEL_DISPLAY_NAMES.get(key, str(key).replace("_", " ").capitalize())
+
+
+def _models(cross_validation, chosen):
+    models = [
+        {
+            "key": key,
+            "name": display_name(key),
+            "mean": float(result["mean_accuracy"]),
+            "std": float(result.get("std_accuracy", 0.0)),
+            "min": float(result.get("min_accuracy", result["mean_accuracy"])),
+            "max": float(result.get("max_accuracy", result["mean_accuracy"])),
+            "folds": result.get("folds"),
+            "repeats": result.get("repeats"),
+            "chosen": key == chosen,
+        }
+        for key, result in (cross_validation or {}).items()
+    ]
+    models.sort(key=lambda item: (-item["mean"], not item["chosen"], item["name"]))
+    return models
+
+
+def _holdout(holdout):
+    if not holdout:
+        return None
+    matrix = holdout.get("confusion_matrix") or []
+    correct = sum(row[index] for index, row in enumerate(matrix) if index < len(row))
+    test_rows = int(holdout.get("test_rows", 0))
+    per_class = [
+        {
+            "label": label,
+            "precision": float(detail["precision"]),
+            "recall": float(detail["recall"]),
+            "f1": float(detail["f1-score"]),
+            "support": int(detail["support"]),
+        }
+        for label, detail in (holdout.get("per_class") or {}).items()
+    ]
+    return {
+        "accuracy": float(holdout["accuracy"]),
+        "macro_f1": float(holdout["macro_f1"]),
+        "test_rows": test_rows,
+        "misclassified": test_rows - correct if matrix else None,
+        "per_class": per_class,
+    }
+
+
+def _confusion(holdout):
+    if not holdout or not holdout.get("confusion_matrix"):
+        return None
+    labels = [str(label) for label in holdout["labels"]]
+    matrix = holdout["confusion_matrix"]
+    peak = max((count for row in matrix for count in row), default=0) or 1
+    rows = []
+    for row_index, (label, row) in enumerate(zip(labels, matrix)):
+        rows.append({
+            "label": label,
+            "cells": [
+                {
+                    "count": int(count),
+                    "predicted": labels[column],
+                    "diagonal": column == row_index,
+                    "intensity": round(count / peak, 3),
+                }
+                for column, count in enumerate(row)
+            ],
+        })
+    return {"labels": labels, "rows": rows}
+
+
+def _features(model, feature_names):
+    importances = getattr(model, "feature_importances_", None)
+    if importances is None:
+        return None
+    ranked = sorted(
+        zip(feature_names, (float(value) for value in importances)),
+        key=lambda item: (-item[1], item[0]),
+    )
+    ranked = [item for item in ranked if item[1] > 0][:TOP_FEATURES]
+    if not ranked:
+        return None
+    peak = ranked[0][1]
+    return [
+        {"name": name, "importance": value, "share": value / peak}
+        for name, value in ranked
+    ]
+
+
+def build_dashboard(bundle):
+    """Return the dashboard's view data from a validated bundle."""
+    metrics = bundle.get("metrics") or {}
+    holdout = metrics.get("holdout")
+    return {
+        "model_name": display_name(bundle["model_name"]),
+        "trained_at": bundle.get("trained_at"),
+        "dataset": bundle.get("dataset") or {},
+        "models": _models(metrics.get("cross_validation"), bundle["model_name"]),
+        "holdout": _holdout(holdout),
+        "confusion": _confusion(holdout),
+        "features": _features(bundle["model"], bundle["feature_names"]),
+    }

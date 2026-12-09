@@ -52,6 +52,10 @@ class Predictor:
         self._bundle_stamp = stamp
         return bundle
 
+    def bundle(self):
+        """Return the loaded bundle, reloading it if the file changed."""
+        return self._load()
+
     @property
     def symptoms(self):
         return self._load()["feature_names"]

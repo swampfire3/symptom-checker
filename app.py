@@ -3,6 +3,7 @@
 from flask import Flask, jsonify, render_template, request
 
 from src.care import build_care
+from src.dashboard import build_dashboard
 from src.disease_info import DiseaseInfo
 from src.predictor import ModelNotReadyError, Predictor
 
@@ -29,6 +30,15 @@ def _render_index(**context):
 @app.get("/")
 def index():
     return _render_index()
+
+
+@app.get("/dashboard")
+def dashboard():
+    try:
+        data = build_dashboard(predictor.bundle())
+    except ModelNotReadyError:
+        data = None
+    return render_template("dashboard.html", data=data)
 
 
 @app.post("/predict")

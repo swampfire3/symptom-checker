@@ -58,7 +58,16 @@ Below the panel:
 - **Symptom severity** — 7-step meter from the highest dataset weight among the selected symptoms; hidden on urgent-care results
 - **What is…?** — expand under any ranked label for its description
 
-## 5. API check
+## 5. Model dashboard
+
+Click **Model dashboard →** in the header (or open <http://127.0.0.1:5000/dashboard>). Good talking points:
+
+- **304 of 4,920 rows are unique**: why duplicates are removed before splitting
+- **Decision tree at ~24% vs the others at 100%**: one shallow tree cannot separate 41 diseases
+- **Confusion matrix is a clean diagonal**: the holdout made no mistakes, which says more about the dataset than about real-world accuracy
+- **Flat feature importance**: no single symptom dominates, which is why one or two symptoms give low-confidence results
+
+## 6. API check
 
 ```bash
 curl -s -X POST http://127.0.0.1:5000/predict \
@@ -68,7 +77,7 @@ curl -s -X POST http://127.0.0.1:5000/predict \
 
 The response contains `prediction`, ranked `predictions`, and a `care` object with `kind`, `title`, `message`, and `caveat`.
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -76,7 +85,7 @@ The response contains `prediction`, ranked `predictions`, and a `care` object wi
 | Port 5000 already in use | `.venv/bin/flask --app app run --port 5055` |
 | No JavaScript | Checkboxes, form, validation, and results still work; search, tray, and theme toggle are hidden |
 | Native Windows | Follow the manual commands in the README instead of `make` |
-| Want to verify the code | `make test` → 120 tests |
+| Want to verify the code | `make test` → 129 tests |
 
 ## Safety note
 
