@@ -152,3 +152,19 @@ def test_points_filter(delta, text):
     from app import format_points
 
     assert format_points(delta) == text
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        lambda rows: [[0.5]] * rows,  # too few columns
+        lambda rows: [0.5] * rows,  # one-dimensional
+        lambda rows: [["x", "y", "z"]] * rows,  # not numbers
+    ],
+)
+def test_returns_none_when_scores_are_malformed(answer):
+    class Malformed(AdditiveModel):
+        def predict_proba(self, features):
+            return answer(len(features))
+
+    assert explain_prediction(bundle(Malformed()), ["cough", "high_fever"], "Alpha") is None

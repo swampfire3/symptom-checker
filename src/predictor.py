@@ -1,6 +1,7 @@
 """Load a trained model bundle and create predictions."""
 
 import pickle
+import threading
 from pathlib import Path
 
 import joblib
@@ -21,21 +22,27 @@ class ModelNotReadyError(RuntimeError):
 class Predictor:
     def __init__(self, model_path=MODEL_PATH):
         self.model_path = Path(model_path)
-        self._bundle = None
-        self._bundle_stamp = None
+        # The bundle and the file stamp it was loaded from are stored
+        # together, under a lock, so concurrent reloads during retraining
+        # can never pair an old bundle with a new stamp.
+        self._cached = None  # (stamp, bundle)
+        self._lock = threading.Lock()
 
     def _load(self):
+        with self._lock:
+            return self._load_locked()
+
+    def _load_locked(self):
         try:
             stamp = self.model_path.stat().st_mtime_ns
         except FileNotFoundError:
-            self._bundle = None
-            self._bundle_stamp = None
+            self._cached = None
             raise ModelNotReadyError(
                 "The prediction model is not available yet. Add a dataset to "
                 "data/raw/ and run python train_model.py first."
             ) from None
-        if self._bundle is not None and stamp == self._bundle_stamp:
-            return self._bundle
+        if self._cached is not None and self._cached[0] == stamp:
+            return self._cached[1]
         try:
             bundle = joblib.load(self.model_path)
             validate_bundle(bundle)
@@ -50,8 +57,7 @@ class Predictor:
             raise ModelNotReadyError(
                 f"The saved model cannot be used: {exc}"
             ) from exc
-        self._bundle = bundle
-        self._bundle_stamp = stamp
+        self._cached = (stamp, bundle)
         return bundle
 
     def bundle(self):

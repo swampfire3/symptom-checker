@@ -163,3 +163,43 @@ def test_model_from_the_bundled_dataset_keeps_metadata(client, monkeypatch):
     body = client.post("/predict", json={"symptoms": ["cough"]}).get_json()
     assert "Migraine" in body["descriptions"]
     assert body["precautions"]["items"]
+
+
+# Sourcery on #10: the explanation stays collapsed beside an urgent warning.
+
+def test_low_confidence_emergency_collapses_the_explanation(client, monkeypatch):
+    class Explaining(Stub):
+        def analyze(self, selected_symptoms, k=3):
+            result = super().analyze(selected_symptoms, k)
+            result["explanation"] = {
+                "label": self.label,
+                "score": 0.2,
+                "contributions": [
+                    {"symptom": "cough", "delta": 0.1, "without": 0.1, "width": 1.0}
+                ],
+            }
+            return result
+
+    monkeypatch.setattr(app_module, "predictor", Explaining())
+    body = client.post("/predict", data={"symptoms": ["cough"]}).get_data(as_text=True)
+    tag = body[body.index('<details class="explain"'):].split(">", 1)[0]
+    assert "open" not in tag
+
+
+# Sourcery on #10: concurrent reloads keep the bundle and its stamp together.
+
+def test_concurrent_loads_share_one_bundle(tmp_path):
+    import threading
+
+    from src.predictor import Predictor
+    from tests.test_app import CaptureModel, write_bundle
+
+    predictor = Predictor(write_bundle(tmp_path / "model.joblib", CaptureModel()))
+    seen = []
+    threads = [threading.Thread(target=lambda: seen.append(predictor.bundle())) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len({id(bundle) for bundle in seen}) == 1
+    assert predictor._cached[1] is seen[0]
