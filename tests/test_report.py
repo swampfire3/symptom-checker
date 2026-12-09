@@ -123,7 +123,7 @@ class StubPredictor:
     symptoms = ["bladder_discomfort", "continuous_feel_of_urine"]
     model_name = "random_forest"
 
-    def analyze(self, selected_symptoms, k=3):
+    def analyze(self, selected_symptoms, k=3, **_):
         unknown = set(selected_symptoms) - set(self.symptoms)
         if unknown:
             raise ValueError("Unknown symptom(s): " + ", ".join(sorted(unknown)))

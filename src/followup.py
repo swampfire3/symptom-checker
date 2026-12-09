@@ -11,6 +11,7 @@ This is a way to explore the model, not a questionnaire that steers anyone
 towards an answer.
 """
 
+import numpy as np
 import pandas as pd
 
 from src.preprocessing import normalize_symptom
@@ -25,6 +26,7 @@ NOT_ASKED = frozenset({
     "extra_marital_contacts",
     "family_history",
     "history_of_alcohol_consumption",
+    "obesity",
     "receiving_blood_transfusion",
     "receiving_unsterile_injections",
 })
@@ -55,29 +57,42 @@ def suggest_followups(bundle, selected_symptoms, predictions, limit=LIMIT, min_g
         {name: int(name in present or name == extra) for name in feature_names}
         for extra in candidates
     ]
-    scores = model.predict_proba(pd.DataFrame(rows, columns=feature_names))
-    if len(scores) != len(rows):
+    # Suggestions are optional; malformed scores must not break the check.
+    try:
+        scores = np.asarray(
+            model.predict_proba(pd.DataFrame(rows, columns=feature_names)),
+            dtype=float,
+        )
+    except (TypeError, ValueError):
+        return []
+    if scores.shape != (len(rows), len(classes)):
         return []
 
-    suggestions = []
-    used = set()
+    # Rank every (label, symptom) pair by gain and take the best ones,
+    # one per label and one per symptom. Taking the strongest pairs first
+    # means a symptom that helps two labels goes to the label it helps
+    # most, instead of to whichever label happened to be ranked first.
+    pairs = []
     for label, current in targets:
         column = classes.index(label)
-        best = None
-        for extra, row in zip(candidates, scores):
-            if extra in used:
-                continue
-            gain = float(row[column]) - current
-            if best is None or gain > best[1]:
-                best = (extra, gain, float(row[column]))
-        if best is None or best[1] < min_gain:
+        for index, extra in enumerate(candidates):
+            gain = float(scores[index, column]) - current
+            if gain >= min_gain:
+                pairs.append((gain, label, extra, float(scores[index, column])))
+    pairs.sort(key=lambda item: (-item[0], item[1], item[2]))
+
+    suggestions = []
+    used_labels, used_symptoms = set(), set()
+    for gain, label, extra, probability in pairs:
+        if label in used_labels or extra in used_symptoms:
             continue
-        used.add(best[0])
+        used_labels.add(label)
+        used_symptoms.add(extra)
         suggestions.append({
-            "symptom": best[0],
+            "symptom": extra,
             "label": label,
-            "probability": best[2],
-            "gain": best[1],
+            "probability": probability,
+            "gain": gain,
         })
 
     suggestions.sort(key=lambda item: (-item["probability"], item["symptom"]))

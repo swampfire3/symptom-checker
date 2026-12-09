@@ -3,6 +3,7 @@ import pytest
 import app as app_module
 from app import app
 from src.followup import MIN_GAIN, NOT_ASKED, suggest_followups
+from src.predictor import ModelNotReadyError
 
 FEATURES = ["chest_pain", "cough", "high_fever", "itching", "sweating"]
 
@@ -93,7 +94,7 @@ def test_every_not_asked_name_is_a_real_feature():
 
     try:
         symptoms = set(Predictor().symptoms)
-    except Exception:
+    except ModelNotReadyError:
         pytest.skip("trained model not available")
     assert NOT_ASKED <= symptoms
 
@@ -121,7 +122,7 @@ def test_real_model_suggests_for_a_low_confidence_case():
 
     try:
         analysis = Predictor().analyze(["high_fever", "cough"])
-    except Exception:
+    except ModelNotReadyError:
         pytest.skip("trained model not available")
     followups = analysis["followups"]
     assert 1 <= len(followups) <= 3
@@ -136,7 +137,7 @@ class FollowupStub:
     def __init__(self, probability):
         self.probability = probability
 
-    def analyze(self, selected_symptoms, k=3):
+    def analyze(self, selected_symptoms, k=3, **_):
         return {
             "model_name": self.model_name,
             "predictions": [{"label": "Migraine", "probability": self.probability}],
@@ -181,3 +182,80 @@ def test_json_followups_follow_the_same_gate(monkeypatch):
     monkeypatch.setattr(app_module, "predictor", FollowupStub(0.9))
     high = app.test_client().post("/predict", json={"symptoms": ["cough"]}).get_json()
     assert high["followups"] is None
+
+
+def test_obesity_is_never_asked():
+    assert "obesity" in NOT_ASKED
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        lambda rows: [[0.5]] * rows,  # too few class columns
+        lambda rows: [0.5] * rows,  # one-dimensional
+        lambda rows: [["x", "y", "z"]] * rows,  # not numbers
+    ],
+)
+def test_malformed_scores_give_no_suggestions(answer):
+    class Malformed(LookupModel):
+        def predict_proba(self, features):
+            return answer(len(features))
+
+    assert suggest_followups(bundle(Malformed()), ["cough"], PREDICTIONS) == []
+
+
+def test_a_shared_best_symptom_goes_to_the_label_it_helps_most():
+    class Shared(LookupModel):
+        """chest_pain is the best lift for both Alpha (+0.10) and Beta (+0.40).
+
+        Beta should get chest_pain, and Alpha its next best, high_fever (+0.12)."""
+
+        def predict_proba(self, features):
+            rows = []
+            for _, row in features.iterrows():
+                if row["chest_pain"]:
+                    rows.append([0.55, 0.75, 0.0])
+                elif row["high_fever"]:
+                    rows.append([0.52, 0.30, 0.18])
+                else:
+                    rows.append([0.40, 0.35, 0.25])
+            return rows
+
+    result = suggest_followups(bundle(Shared()), ["cough"], PREDICTIONS)
+    assert {(s["label"], s["symptom"]) for s in result} == {
+        ("Beta", "chest_pain"),
+        ("Alpha", "high_fever"),
+    }
+
+
+def test_analyze_skips_the_followup_search_when_not_wanted(tmp_path):
+    from src.predictor import Predictor
+    from tests.test_app import CaptureModel, write_bundle
+
+    predictor = Predictor(write_bundle(tmp_path / "model.joblib", CaptureModel()))
+    calls = []
+    analysis = predictor.analyze(
+        ["cough"], want_followups=lambda predictions, name: calls.append(name) or False
+    )
+    assert calls == ["test_model"]
+    assert analysis["followups"] is None
+
+
+def test_confident_results_do_not_run_the_followup_search(monkeypatch):
+    import src.predictor as predictor_module
+
+    calls = []
+    monkeypatch.setattr(
+        predictor_module, "suggest_followups", lambda *args, **kwargs: calls.append(1) or []
+    )
+    try:
+        predictor_module.Predictor().bundle()
+    except ModelNotReadyError:
+        pytest.skip("trained model not available")
+    monkeypatch.setattr(app_module, "predictor", predictor_module.Predictor())
+    app.config["TESTING"] = True
+    body = app.test_client().post(
+        "/predict", json={"symptoms": ["bladder_discomfort", "continuous_feel_of_urine", "burning_micturition"]}
+    ).get_json()
+    assert body["care"]["kind"] == "specialty"
+    assert calls == []

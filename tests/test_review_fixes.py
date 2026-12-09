@@ -18,7 +18,7 @@ class Stub:
         self.label = label
         self.probability = probability
 
-    def analyze(self, selected_symptoms, k=3):
+    def analyze(self, selected_symptoms, k=3, **_):
         return {
             "model_name": self.model_name,
             "trained_at": "2026-12-09T07:00:00+00:00",
@@ -116,11 +116,11 @@ def test_report_uses_trained_at_from_the_analysis(client, monkeypatch):
 
 
 def test_analyze_returns_trained_at():
-    from src.predictor import Predictor
+    from src.predictor import ModelNotReadyError, Predictor
 
     try:
         analysis = Predictor().analyze(["cough"])
-    except Exception:
+    except ModelNotReadyError:
         pytest.skip("trained model not available")
     assert analysis["trained_at"]
 
@@ -141,7 +141,7 @@ def test_report_deduplicates_symptom_variants():
 
 def test_model_from_another_dataset_gets_no_descriptions_tips_or_severity(client, monkeypatch):
     class OtherDataset(Stub):
-        def analyze(self, selected_symptoms, k=3):
+        def analyze(self, selected_symptoms, k=3, **_):
             return {**super().analyze(selected_symptoms, k), "dataset_sha256": "0" * 64}
 
     monkeypatch.setattr(app_module, "predictor", OtherDataset(label="Migraine", probability=0.9))
@@ -156,7 +156,7 @@ def test_model_from_the_bundled_dataset_keeps_metadata(client, monkeypatch):
     sha = app_module.disease_info.dataset_sha256
 
     class SameDataset(Stub):
-        def analyze(self, selected_symptoms, k=3):
+        def analyze(self, selected_symptoms, k=3, **_):
             return {**super().analyze(selected_symptoms, k), "dataset_sha256": sha}
 
     monkeypatch.setattr(app_module, "predictor", SameDataset(label="Migraine", probability=0.9))
@@ -169,7 +169,7 @@ def test_model_from_the_bundled_dataset_keeps_metadata(client, monkeypatch):
 
 def test_low_confidence_emergency_collapses_the_explanation(client, monkeypatch):
     class Explaining(Stub):
-        def analyze(self, selected_symptoms, k=3):
+        def analyze(self, selected_symptoms, k=3, **_):
             result = super().analyze(selected_symptoms, k)
             result["explanation"] = {
                 "label": self.label,

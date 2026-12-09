@@ -1,5 +1,7 @@
 import pytest
 
+from src.predictor import ModelNotReadyError
+
 import app as app_module
 from app import app
 from src.explain import explain_prediction
@@ -81,7 +83,7 @@ def test_real_model_explains_the_uti_demo_case():
     predictor = Predictor()
     try:
         analysis = predictor.analyze(["bladder_discomfort", "continuous_feel_of_urine"])
-    except Exception:
+    except ModelNotReadyError:
         pytest.skip("trained model not available")
     explanation = analysis["explanation"]
     assert explanation["label"] == analysis["predictions"][0]["label"]
@@ -92,7 +94,7 @@ class ExplainingStub:
     symptoms = ["cough", "high_fever"]
     model_name = "random_forest"
 
-    def analyze(self, selected_symptoms, k=3):
+    def analyze(self, selected_symptoms, k=3, **_):
         return {
             "model_name": self.model_name,
             "predictions": [{"label": "Migraine", "probability": 0.75}],

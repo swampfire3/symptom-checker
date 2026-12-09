@@ -43,7 +43,7 @@ class StubPredictor:
         self.selected = list(selected_symptoms)
         return self.predictions[:k]
 
-    def analyze(self, selected_symptoms, k=3):
+    def analyze(self, selected_symptoms, k=3, **_):
         return {
             "model_name": self.model_name,
             "predictions": self.top_predictions(selected_symptoms, k=k),
