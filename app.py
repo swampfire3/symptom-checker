@@ -80,11 +80,17 @@ def _run_check(selected):
     # Any urgent-care message, even a low-scoring one, must stay the only
     # thing to act on: no severity band and no "add more symptoms" prompts.
     urgent = care["kind"] == "emergency" or care.get("reason") == "emergency-low-confidence"
-    details = _metadata(
-        lambda: disease_info.details(predictions, care),
-        {"descriptions": {}, "precautions": None},
+    # Descriptions, tips, and weights describe the bundled dataset only; a
+    # model trained on another dataset gets none of them.
+    matches = _metadata(
+        lambda: disease_info.matches(analysis.get("dataset_sha256")), False
     )
-    severity = None if urgent else _metadata(lambda: disease_info.severity(selected), None)
+    details = {"descriptions": {}, "precautions": None}
+    severity = None
+    if matches:
+        details = _metadata(lambda: disease_info.details(predictions, care), details)
+        if not urgent:
+            severity = _metadata(lambda: disease_info.severity(selected), None)
     followups = None
     if care["kind"] == "uncertain" and not urgent:
         followups = analysis.get("followups") or None

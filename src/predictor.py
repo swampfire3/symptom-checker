@@ -114,6 +114,7 @@ class Predictor:
         return {
             "model_name": str(bundle["model_name"]),
             "trained_at": bundle.get("trained_at"),
+            "dataset_sha256": (bundle.get("dataset") or {}).get("sha256"),
             "predictions": predictions,
             "explanation": explanation,
             "followups": suggest_followups(bundle, selected_symptoms, predictions),

@@ -135,3 +135,31 @@ def test_report_deduplicates_symptom_variants():
     pdf = pdf.replace(b"\\(", b"(").replace(b"\\)", b")")
     assert b"Symptoms entered (2)" in pdf
     assert b"Itching, Skin Rash" in pdf
+
+
+# Sourcery finding: a model trained on another dataset gets no metadata.
+
+def test_model_from_another_dataset_gets_no_descriptions_tips_or_severity(client, monkeypatch):
+    class OtherDataset(Stub):
+        def analyze(self, selected_symptoms, k=3):
+            return {**super().analyze(selected_symptoms, k), "dataset_sha256": "0" * 64}
+
+    monkeypatch.setattr(app_module, "predictor", OtherDataset(label="Migraine", probability=0.9))
+    body = client.post("/predict", json={"symptoms": ["cough"]}).get_json()
+    assert body["care"]["kind"] == "specialty"
+    assert body["descriptions"] == {}
+    assert body["precautions"] is None
+    assert body["severity"] is None
+
+
+def test_model_from_the_bundled_dataset_keeps_metadata(client, monkeypatch):
+    sha = app_module.disease_info.dataset_sha256
+
+    class SameDataset(Stub):
+        def analyze(self, selected_symptoms, k=3):
+            return {**super().analyze(selected_symptoms, k), "dataset_sha256": sha}
+
+    monkeypatch.setattr(app_module, "predictor", SameDataset(label="Migraine", probability=0.9))
+    body = client.post("/predict", json={"symptoms": ["cough"]}).get_json()
+    assert "Migraine" in body["descriptions"]
+    assert body["precautions"]["items"]
