@@ -956,8 +956,31 @@ fieldset {
 }
 
 .explain summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   cursor: pointer;
-  list-style-position: outside;
+  list-style: none;
+}
+
+.explain summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Drawn marker, so it sits inside the card's padding in every browser */
+.explain summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-top: 0.3rem solid transparent;
+  border-bottom: 0.3rem solid transparent;
+  border-left: 0.42rem solid currentColor;
+  transition: transform 0.15s ease;
+}
+
+.explain[open] summary::before {
+  transform: rotate(90deg);
 }
 
 .explain summary h3 {
