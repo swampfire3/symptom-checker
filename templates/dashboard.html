@@ -50,6 +50,7 @@
     <p class="notice dash-caveat" role="note"><strong>Read this first:</strong> high scores here mean the dataset's unique symptom patterns are easy to tell apart. They are not clinical accuracy, and the model has never been tested on real patients.</p>
 
     <div class="dash-grid">
+      {% if ds %}
       <section class="panel glass dash-wide" aria-labelledby="audit-heading">
         <div class="panel-head">
           <div>
@@ -79,6 +80,7 @@
           </div>
         {% endif %}
       </section>
+      {% endif %}
 
       <section class="panel glass" aria-labelledby="models-heading">
         <div class="panel-head">

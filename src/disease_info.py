@@ -135,9 +135,11 @@ def _clean_precaution(value):
 
 
 def _read_csv(path):
+    # Parser and encoding errors are ValueError subclasses. Display metadata
+    # must degrade to "nothing to show", never fail the check it decorates.
     try:
         return pd.read_csv(path)
-    except (FileNotFoundError, pd.errors.EmptyDataError):
+    except (OSError, ValueError):
         return None
 
 

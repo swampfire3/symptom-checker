@@ -46,8 +46,8 @@ def _render_index(**context):
 def _read_symptoms():
     """Return the submitted symptom list from a JSON or form request."""
     if request.is_json:
-        data = request.get_json(silent=True) or {}
-        selected = data.get("symptoms", [])
+        data = request.get_json(silent=True)
+        selected = data.get("symptoms", []) if isinstance(data, dict) else []
     else:
         selected = request.form.getlist("symptoms")
     if isinstance(selected, str):
@@ -57,32 +57,47 @@ def _read_symptoms():
     return selected
 
 
+def _metadata(call, fallback):
+    """Run a display-only lookup; a broken supporting file must not fail a check."""
+    try:
+        return call()
+    except Exception:  # noqa: BLE001 - metadata is optional by design
+        app.logger.exception("Supporting metadata unavailable")
+        return fallback
+
+
 def _run_check(selected):
     """Run the model and every gate once; shared by the page, JSON, and PDF."""
     try:
         analysis = predictor.analyze(selected, k=3)
-        predictions = analysis["predictions"]
-        care = build_care(predictions, analysis["model_name"])
-        details = disease_info.details(predictions, care)
     except ModelNotReadyError as exc:
         raise CheckError(str(exc), 503) from exc
     except ValueError as exc:
         raise CheckError(str(exc), 400, selected=selected) from exc
+
+    predictions = analysis["predictions"]
+    care = build_care(predictions, analysis["model_name"])
+    # Any urgent-care message, even a low-scoring one, must stay the only
+    # thing to act on: no severity band and no "add more symptoms" prompts.
+    urgent = care["kind"] == "emergency" or care.get("reason") == "emergency-low-confidence"
+    details = _metadata(
+        lambda: disease_info.details(predictions, care),
+        {"descriptions": {}, "precautions": None},
+    )
+    severity = None if urgent else _metadata(lambda: disease_info.severity(selected), None)
+    followups = None
+    if care["kind"] == "uncertain" and not urgent:
+        followups = analysis.get("followups") or None
     return {
         "model_name": analysis["model_name"],
+        "trained_at": analysis.get("trained_at"),
         "predictions": predictions,
         "care": care,
         "descriptions": details["descriptions"],
         "precautions": details["precautions"],
-        # A "low" severity band must never sit beside an urgent-care message.
-        "severity": (
-            None if care["kind"] == "emergency" else disease_info.severity(selected)
-        ),
+        "severity": severity,
         "explanation": analysis.get("explanation"),
-        # Follow-up questions only help when the model is unsure.
-        "followups": (
-            analysis.get("followups") or None if care["kind"] == "uncertain" else None
-        ),
+        "followups": followups,
     }
 
 
@@ -118,7 +133,10 @@ def predict():
         return _error_response(error)
 
     predictions = result["predictions"]
-    shown = {key: value for key, value in result.items() if key != "model_name"}
+    shown = {
+        key: value for key, value in result.items()
+        if key not in ("model_name", "trained_at")
+    }
     if request.is_json:
         return jsonify(
             prediction=predictions[0]["label"] if predictions else None,
@@ -136,17 +154,13 @@ def report():
     except CheckError as error:
         return _error_response(error)
 
-    try:
-        trained_at = predictor.bundle().get("trained_at")
-    except (AttributeError, ModelNotReadyError):
-        trained_at = None
     generated_at = datetime.now().astimezone()
     pdf = build_report_pdf(
         selected,
         result,
         generated_at=generated_at,
         model_label=display_name(result["model_name"]),
-        trained_at=trained_at,
+        trained_at=result["trained_at"],
     )
     response = send_file(
         BytesIO(pdf),

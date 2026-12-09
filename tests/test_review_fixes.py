@@ -1,0 +1,137 @@
+"""Regression tests for issues found in the whole-project review."""
+
+import pandas as pd
+import pytest
+
+import app as app_module
+from app import app
+from src.dashboard import build_dashboard
+from src.disease_info import DiseaseInfo
+from src.report import build_report_pdf
+
+
+class Stub:
+    symptoms = ["cough", "high_fever", "itching"]
+    model_name = "random_forest"
+
+    def __init__(self, label="Paralysis (brain hemorrhage)", probability=0.2):
+        self.label = label
+        self.probability = probability
+
+    def analyze(self, selected_symptoms, k=3):
+        return {
+            "model_name": self.model_name,
+            "trained_at": "2026-12-09T07:00:00+00:00",
+            "predictions": [{"label": self.label, "probability": self.probability}],
+            "explanation": None,
+            "followups": [
+                {"symptom": "high_fever", "label": self.label, "probability": 0.5, "gain": 0.3}
+            ],
+        }
+
+
+@pytest.fixture
+def client():
+    app.config["TESTING"] = True
+    return app.test_client()
+
+
+# 1. A low-scoring urgent-care label must not get severity or follow-ups.
+
+def test_low_confidence_emergency_hides_severity_and_followups(client, monkeypatch):
+    monkeypatch.setattr(app_module, "predictor", Stub())
+    body = client.post("/predict", json={"symptoms": ["cough"]}).get_json()
+    assert body["care"]["reason"] == "emergency-low-confidence"
+    assert body["severity"] is None
+    assert body["followups"] is None
+
+
+def test_ordinary_low_confidence_still_gets_severity_and_followups(client, monkeypatch):
+    monkeypatch.setattr(app_module, "predictor", Stub(label="Migraine"))
+    body = client.post("/predict", json={"symptoms": ["cough"]}).get_json()
+    assert body["care"]["reason"] == "low-confidence"
+    assert body["severity"] is not None
+    assert body["followups"]
+
+
+# 2. Broken supporting CSVs degrade to "no extra info", never an error.
+
+def test_unreadable_supporting_files_degrade_quietly(tmp_path):
+    for name in ("symptom_Description.csv", "symptom_precaution.csv", "Symptom-severity.csv"):
+        (tmp_path / name).write_bytes(b'"unterminated,\n\xff\xfe\x00bad')
+    info = DiseaseInfo(tmp_path)
+    assert info.description("Alpha") is None
+    assert info.precautions("Alpha") == []
+    assert info.severity(["cough"]) is None
+
+
+def test_broken_metadata_does_not_break_a_check(client, monkeypatch, tmp_path):
+    def explode(*args, **kwargs):
+        raise ValueError("Error tokenizing data")
+
+    monkeypatch.setattr(app_module, "predictor", Stub(label="Migraine", probability=0.9))
+    monkeypatch.setattr(app_module.disease_info, "details", explode)
+    monkeypatch.setattr(app_module.disease_info, "severity", explode)
+    response = client.post("/predict", json={"symptoms": ["cough"]})
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["prediction"] == "Migraine"
+    assert body["descriptions"] == {} and body["precautions"] is None
+    assert body["severity"] is None
+
+
+# 3. The dashboard copes with a bundle that has no dataset metadata.
+
+def test_dashboard_hides_audit_when_dataset_metadata_is_missing(client, monkeypatch):
+    class BundleStub:
+        def bundle(self):
+            return {"model_name": "random_forest", "model": object(),
+                    "feature_names": ["cough"], "dataset": None, "metrics": {}}
+
+    assert build_dashboard(BundleStub().bundle())["dataset"] is None
+    monkeypatch.setattr(app_module, "predictor", BundleStub())
+    response = client.get("/dashboard")
+    assert response.status_code == 200
+    assert b"Dataset audit" not in response.data
+
+
+# 4. A JSON body that is not an object is a 400, not a crash.
+
+@pytest.mark.parametrize("route", ["/predict", "/report"])
+@pytest.mark.parametrize("payload", [["cough"], "cough", 5])
+def test_non_object_json_is_a_bad_request(client, route, payload):
+    response = client.post(route, json=payload)
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "Select at least one symptom."
+
+
+# 5. The PDF takes the training date from the same snapshot as the scores.
+
+def test_report_uses_trained_at_from_the_analysis(client, monkeypatch):
+    stub = Stub(label="Migraine", probability=0.9)
+    stub.bundle = lambda: pytest.fail("report must not reload the bundle")
+    monkeypatch.setattr(app_module, "predictor", stub)
+    response = client.post("/report", json={"symptoms": ["cough"]})
+    assert response.status_code == 200
+
+
+def test_analyze_returns_trained_at():
+    from src.predictor import Predictor
+
+    try:
+        analysis = Predictor().analyze(["cough"])
+    except Exception:
+        pytest.skip("trained model not available")
+    assert analysis["trained_at"]
+
+
+# 6. The PDF lists each symptom once, as the model saw it.
+
+def test_report_deduplicates_symptom_variants():
+    result = {"care": {"kind": "uncertain", "title": "t"}, "predictions": []}
+    pdf = build_report_pdf(["itching", "ITCHING ", "skin_rash"], result,
+                           generated_at=pd.Timestamp("2026-12-09").to_pydatetime(),
+                           compress=False)
+    pdf = pdf.replace(b"\\(", b"(").replace(b"\\)", b")")
+    assert b"Symptoms entered (2)" in pdf
+    assert b"Itching, Skin Rash" in pdf

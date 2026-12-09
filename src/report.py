@@ -14,6 +14,7 @@ from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
 from src.explain import format_points
+from src.preprocessing import normalize_symptom
 
 TITLE = "Educational Symptom Checker - Report"
 DISCLAIMER = (
@@ -186,7 +187,13 @@ def build_report_pdf(
     )
 
     # Symptoms entered
-    names = [_symptom_name(name) for name in selected]
+    # List symptoms as the model saw them: normalised and each one once.
+    seen = []
+    for name in selected:
+        normalized = normalize_symptom(name)
+        if normalized and normalized not in seen:
+            seen.append(normalized)
+    names = [_symptom_name(name) for name in seen]
     out.heading(f"Symptoms entered ({len(names)})")
     out.para(", ".join(names))
 

@@ -105,6 +105,19 @@ def _features(model, feature_names):
     ]
 
 
+DATASET_KEYS = ("csv_rows", "unique_rows", "duplicate_rows_removed",
+                "class_count", "feature_count")
+
+
+def _dataset(dataset):
+    """Return the audit numbers, or None if the bundle lacks any of them."""
+    if not isinstance(dataset, dict):
+        return None
+    if not all(isinstance(dataset.get(key), int) for key in DATASET_KEYS):
+        return None
+    return dataset
+
+
 def build_dashboard(bundle):
     """Return the dashboard's view data from a validated bundle."""
     metrics = bundle.get("metrics") or {}
@@ -112,7 +125,7 @@ def build_dashboard(bundle):
     return {
         "model_name": display_name(bundle["model_name"]),
         "trained_at": bundle.get("trained_at"),
-        "dataset": bundle.get("dataset") or {},
+        "dataset": _dataset(bundle.get("dataset")),
         "models": _models(metrics.get("cross_validation"), bundle["model_name"]),
         "holdout": _holdout(holdout),
         "confusion": _confusion(holdout),
