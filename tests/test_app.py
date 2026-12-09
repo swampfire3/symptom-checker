@@ -67,7 +67,7 @@ def write_bundle(path, model, feature_names=("cough", "high_fever"), labels=("Ex
 def test_home_page_explains_missing_model(tmp_path, monkeypatch):
     app.config["TESTING"] = True
     monkeypatch.setattr(predictor, "model_path", tmp_path / "missing.joblib")
-    monkeypatch.setattr(predictor, "_bundle", None)
+    monkeypatch.setattr(predictor, "_cached", None)
 
     response = app.test_client().get("/")
     assert response.status_code == 200
@@ -277,7 +277,7 @@ def test_predictor_uses_training_normalization_and_feature_order(tmp_path):
     assert predictor.symptoms == ["cough", "high_fever"]
     assert predictor.labels == ["Example disease", "Other"]
     assert predictor.model_name == "test_model"
-    loaded_model = predictor._bundle["model"]
+    loaded_model = predictor.bundle()["model"]
     assert list(loaded_model.received.columns) == ["cough", "high_fever"]
     assert loaded_model.received.iloc[0].to_dict() == {"cough": 0, "high_fever": 1}
 

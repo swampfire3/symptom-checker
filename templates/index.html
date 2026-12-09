@@ -211,7 +211,7 @@
         {% endif %}
 
         {% if explanation and explanation.contributions %}
-          <details class="explain"{% if not care or care.kind != 'emergency' %} open{% endif %}>
+          <details class="explain"{% if not care or (care.kind != 'emergency' and care.reason != 'emergency-low-confidence') %} open{% endif %}>
             <summary><h3>Why {{ explanation.label }}?</h3></summary>
             <p class="hint">How the score of {{ (explanation.score * 100)|round(1) }}% changes if you untick each symptom.</p>
             <ul class="contribution-list">
