@@ -57,14 +57,14 @@ The mapping and the interface copy were written for this project and have not be
 These features sit on top of the model. None of them changes a prediction or the care gate, and all of them apply the gate's outcome rather than overriding it.
 
 - **Descriptions** (`src/disease_info.py`): the dataset's description of each ranked label. Shown for every result; they explain what a label means and make no claim about the user.
-- **General tips:** the dataset's precautions for the top label, shown **only when the gate names a specialty**. Medicines, vaccines, home or herbal remedies, and unsupported diet rules are removed by an explicit block list, because the source list was not clinically reviewed.
+- **General tips:** the dataset's precautions for the top label, shown **only when the gate names a specialty**. Only tips on an explicit allow list of general care (seeing a clinician, rest, fluids, hygiene, simple positions) are shown, because the source list was not clinically reviewed; medicines, vaccines, home or herbal remedies, and diet rules never appear. 37 of 41 labels keep at least one tip.
 - **Symptom severity:** the highest dataset weight (1–7) among the selected symptoms, banded low / moderate / high. It is the dataset's weight, not a triage score. It is hidden whenever the top label is an urgent-care condition, so a "low" band never sits beside an urgency message.
 - **Why this label?** (`src/explain.py`): leave-one-out contributions. Each selected symptom is removed in turn, and the drop in the top label's score is its contribution. All variants are scored in one batched call. This describes how the model reacts to the input, not medical reasoning, and contributions do not sum to the total because symptoms interact inside the forest.
 - **Did you also have…?** (`src/followup.py`): on uncertain results only (and never for urgent-care labels), the unselected symptom that would most raise each of the top three labels' scores. Personal-history and risk-factor features (for example extra-marital contacts or unsterile injections) are never suggested, and the copy asks users to tick only symptoms they actually have.
 - **Model dashboard** (`/dashboard`, `src/dashboard.py`): the dataset audit, cross-validation comparison, holdout metrics, confusion matrix, and random-forest feature importances, read from the saved bundle. Importance is spread thinly (the top symptom carries about 1.8%), which is consistent with low confidence on short symptom lists.
 - **PDF report** (`POST /report`, `src/report.py`): a printable record of one check, built in memory from the same result as the page, with the same gates. Nothing is stored.
 
-The supporting CSVs are optional display data. If one is missing or unreadable, the related add-on shows nothing and the check still succeeds.
+The supporting CSVs are optional display data. If one is missing or unreadable, or the model was trained on a different dataset than the bundled one, the related add-ons show nothing and the check still succeeds.
 
 ## Limitations
 
@@ -75,7 +75,7 @@ The supporting CSVs are optional display data. If one is missing or unreadable, 
 - Random-forest probabilities are not calibrated for medical decision-making.
 - Class labels and symptom names come from the dataset and may contain typos.
 - Leave-one-out explanations and follow-up suggestions are model-behaviour tools. They inherit every weakness of the model and the dataset, and should not be read as clinical reasoning or as a questionnaire.
-- The tips block list and the excluded follow-up features are editorial choices made for this project, not a clinical review.
+- The tips allow list and the excluded follow-up features are editorial choices made for this project, not a clinical review.
 - There is no external validation, fairness analysis, or clinical review.
 - The dataset is third-party content under CC BY-SA 4.0, so any redistributed copy must keep the attribution, license link, change notes, and ShareAlike terms recorded in `DATASET_ATTRIBUTION.md`.
 
