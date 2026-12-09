@@ -116,6 +116,44 @@
           </section>
         {% endif %}
 
+        {% if precautions %}
+          <section class="precautions" aria-labelledby="precautions-heading">
+            <h3 id="precautions-heading">General tips for {{ precautions.label }}</h3>
+            <ul class="precaution-list">
+            {% for item in precautions["items"] %}
+              <li>{{ item }}</li>
+            {% endfor %}
+            </ul>
+            <p class="section-note">{{ precautions.note }}</p>
+          </section>
+        {% endif %}
+
+        {% if severity %}
+          <section class="severity severity-{{ severity.level }}" aria-labelledby="severity-heading">
+            <div class="severity-head">
+              <h3 id="severity-heading">Symptom severity</h3>
+              <span class="severity-level">{{ severity.level|capitalize }} · {{ severity.max_weight }}/7</span>
+            </div>
+            <div class="severity-meter" role="img" aria-label="Highest symptom weight {{ severity.max_weight }} out of 7">
+            {% for step in range(1, 8) %}
+              <span{% if step <= severity.max_weight %} class="filled"{% endif %}></span>
+            {% endfor %}
+            </div>
+            <details class="severity-breakdown">
+              <summary>Per-symptom weights (total {{ severity.total }})</summary>
+              <ul>
+              {% for item in severity.scored %}
+                <li><span>{{ item.symptom|replace('_', ' ')|title }}</span><span>{{ item.weight }}</span></li>
+              {% endfor %}
+              {% for name in severity.unscored %}
+                <li><span>{{ name|replace('_', ' ')|title }}</span><span>no weight</span></li>
+              {% endfor %}
+              </ul>
+            </details>
+            <p class="section-note">{{ severity.note }}</p>
+          </section>
+        {% endif %}
+
         {% if predictions %}
           <section class="predictions" aria-labelledby="predictions-heading">
             <div class="predictions-head">
@@ -135,6 +173,12 @@
                   <div class="confidence" aria-hidden="true">
                     <span style="width: {{ (item.probability * 100)|round(1) }}%"></span>
                   </div>
+                {% endif %}
+                {% if descriptions and descriptions[item.label] %}
+                  <details class="about">
+                    <summary>What is {{ item.label }}?</summary>
+                    <p>{{ descriptions[item.label] }}</p>
+                  </details>
                 {% endif %}
               </li>
             {% endfor %}
