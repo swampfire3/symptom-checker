@@ -1,3 +1,8 @@
 # Keep the tracked dataset bytes stable so the SHA-256 hashes recorded in
 # DATASET_ATTRIBUTION.md stay valid even when core.autocrlf converts text files.
 data/raw/*.csv -text
+
+# Launcher scripts must keep their platform's line endings on every checkout:
+# cmd.exe misreads labels in LF batch files, and bash fails on CRLF scripts.
+*.bat text eol=crlf
+*.sh text eol=lf
