@@ -436,3 +436,81 @@ def test_predictor_rejects_unreadable_bundle(tmp_path):
     model_path.write_text("not a joblib file")
     with pytest.raises(ModelNotReadyError, match="cannot be used"):
         Predictor(model_path).predict(["cough"])
+
+
+def test_form_prediction_renders_descriptions_tips_and_severity(monkeypatch):
+    app.config["TESTING"] = True
+    monkeypatch.setattr(app_module, "predictor", StubPredictor())
+
+    response = app.test_client().post(
+        "/predict", data={"symptoms": ["cough", "high_fever"]}
+    )
+
+    assert response.status_code == 200
+    assert b"What is Migraine?" in response.data
+    assert b"What is Hypertension?" in response.data
+    assert b"General tips for Migraine" in response.data
+    assert b"Meditation" in response.data
+    assert b"Symptom severity" in response.data
+    assert b"severity severity-high" in response.data
+
+
+def test_low_confidence_result_hides_tips_but_keeps_descriptions(monkeypatch):
+    app.config["TESTING"] = True
+    monkeypatch.setattr(
+        app_module,
+        "predictor",
+        StubPredictor([{"label": "Typhoid", "probability": 0.2}]),
+    )
+
+    response = app.test_client().post("/predict", data={"symptoms": ["cough"]})
+
+    assert response.status_code == 200
+    assert b"What is Typhoid?" in response.data
+    assert b"General tips" not in response.data
+    assert b"Medication" not in response.data
+
+
+def test_json_prediction_includes_details(monkeypatch):
+    app.config["TESTING"] = True
+    monkeypatch.setattr(app_module, "predictor", StubPredictor())
+
+    response = app.test_client().post(
+        "/predict", json={"symptoms": ["cough", "high_fever"]}
+    )
+
+    body = response.get_json()
+    assert set(body["descriptions"]) == {"Migraine", "Hypertension", "Common Cold"}
+    assert body["precautions"]["label"] == "Migraine"
+    assert "Consult doctor" in body["precautions"]["items"]
+    assert body["severity"]["level"] == "high"
+    assert body["severity"]["max_weight"] == 7
+    assert body["severity"]["total"] == 11
+
+
+def test_json_prediction_withholds_tips_for_uncalibrated_model(monkeypatch):
+    app.config["TESTING"] = True
+    monkeypatch.setattr(app_module, "predictor", StubPredictor(model_name="tree"))
+
+    response = app.test_client().post("/predict", json={"symptoms": ["cough"]})
+
+    body = response.get_json()
+    assert body["precautions"] is None
+    assert "Migraine" in body["descriptions"]
+
+
+def test_emergency_result_shows_no_tips_or_severity(monkeypatch):
+    app.config["TESTING"] = True
+    monkeypatch.setattr(
+        app_module,
+        "predictor",
+        StubPredictor([{"label": "Paralysis (brain hemorrhage)", "probability": 0.3}]),
+    )
+
+    response = app.test_client().post("/predict", json={"symptoms": ["headache"]})
+
+    body = response.get_json()
+    assert body["care"]["kind"] == "emergency"
+    assert body["precautions"] is None
+    assert body["severity"] is None
+    assert "Paralysis (brain hemorrhage)" in body["descriptions"]

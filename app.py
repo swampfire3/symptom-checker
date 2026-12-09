@@ -3,10 +3,12 @@
 from flask import Flask, jsonify, render_template, request
 
 from src.care import build_care
+from src.disease_info import DiseaseInfo
 from src.predictor import ModelNotReadyError, Predictor
 
 app = Flask(__name__)
 predictor = Predictor()
+disease_info = DiseaseInfo()
 
 
 def _render_index(**context):
@@ -48,6 +50,11 @@ def predict():
         analysis = predictor.analyze(selected, k=3)
         predictions = analysis["predictions"]
         care = build_care(predictions, analysis["model_name"])
+        details = disease_info.details(predictions, care)
+        # A "low" severity band must never sit beside an urgent-care message.
+        severity = (
+            None if care["kind"] == "emergency" else disease_info.severity(selected)
+        )
     except ModelNotReadyError as exc:
         if request.is_json:
             return jsonify(error=str(exc)), 503
@@ -62,11 +69,17 @@ def predict():
             prediction=predictions[0]["label"] if predictions else None,
             predictions=predictions,
             care=care,
+            descriptions=details["descriptions"],
+            precautions=details["precautions"],
+            severity=severity,
         )
     return _render_index(
         selected_symptoms=selected,
         predictions=predictions,
         care=care,
+        descriptions=details["descriptions"],
+        precautions=details["precautions"],
+        severity=severity,
     )
 
 

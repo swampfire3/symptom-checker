@@ -75,6 +75,17 @@ does not rewrite these source files. No differently spelled disease labels
 are silently merged. Severity weights, descriptions, and precautions remain
 separate supporting metadata, not model training features.
 
+The web interface displays that metadata through `src/disease_info.py`, which
+changes only what is shown, never the files:
+
+- one description label spelled differently from the training label
+  (`Dimorphic hemorrhoids(piles)`) is mapped to it by an explicit alias;
+- the severity row `foul_smell_ofurine` is mapped to `foul_smell_of_urine`,
+  and the non-symptom row `prognosis` is ignored;
+- precautions that recommend medicines, vaccines, home or herbal remedies, or
+  unsupported diet rules are removed by a listed block list, and a few
+  spelling mistakes are corrected for display.
+
 The training workflow removes 4,616 duplicate rows before splitting and
 evaluates on the 304 remaining unique disease/symptom combinations. Metrics
 about this dataset therefore describe those unique combinations, not the raw

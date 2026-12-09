@@ -818,6 +818,134 @@ fieldset {
   background: linear-gradient(90deg, var(--blue), var(--teal));
 }
 
+/* Disease descriptions */
+.about {
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+}
+
+.about summary {
+  color: var(--blue);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.about p {
+  margin: 0.4rem 0 0;
+  color: var(--subtext);
+  line-height: 1.5;
+}
+
+/* Shared section styles for tips and severity */
+.precautions,
+.severity {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--pill-border);
+  border-radius: var(--radius-md);
+  background: var(--pill-bg);
+}
+
+.precautions h3,
+.severity h3 {
+  margin-bottom: 0;
+  font-size: 0.95rem;
+}
+
+.section-note {
+  margin: 0.6rem 0 0;
+  color: var(--subtext);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+/* Precautions */
+.precaution-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.precaution-list li {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--teal) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--teal) 9%, transparent);
+  font-size: 0.82rem;
+}
+
+/* Severity */
+.severity-low {
+  --accent: var(--green);
+}
+
+.severity-moderate {
+  --accent: var(--yellow);
+}
+
+.severity-high {
+  --accent: var(--peach);
+}
+
+.severity-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.severity-level {
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.severity-meter {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+  margin-top: 0.6rem;
+}
+
+.severity-meter span {
+  height: 0.42rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--overlay) 30%, transparent);
+}
+
+.severity-meter span.filled {
+  background: var(--accent);
+}
+
+.severity-breakdown {
+  margin-top: 0.6rem;
+  font-size: 0.82rem;
+}
+
+.severity-breakdown summary {
+  color: var(--subtext);
+  cursor: pointer;
+}
+
+.severity-breakdown ul {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.severity-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Disclaimer */
 .disclaimer {
   margin-top: clamp(1.25rem, 3vw, 2rem);

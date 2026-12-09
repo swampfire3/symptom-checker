@@ -52,6 +52,12 @@ The care panel shows one of four states:
 
 These are editorial mappings for learning, **not referrals or medical advice**.
 
+Below the panel:
+
+- **General tips** — filtered dataset precautions, only in the specialist state (try the Urology case)
+- **Symptom severity** — 7-step meter from the highest dataset weight among the selected symptoms; hidden on urgent-care results
+- **What is…?** — expand under any ranked label for its description
+
 ## 5. API check
 
 ```bash
@@ -70,7 +76,7 @@ The response contains `prediction`, ranked `predictions`, and a `care` object wi
 | Port 5000 already in use | `.venv/bin/flask --app app run --port 5055` |
 | No JavaScript | Checkboxes, form, validation, and results still work; search, tray, and theme toggle are hidden |
 | Native Windows | Follow the manual commands in the README instead of `make` |
-| Want to verify the code | `make test` → 96 tests |
+| Want to verify the code | `make test` → 120 tests |
 
 ## Safety note
 
