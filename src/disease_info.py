@@ -24,6 +24,7 @@ Safety rules:
   hides it on urgent-care results so a "low" band cannot undercut them.
 """
 
+import logging
 from functools import cached_property
 from pathlib import Path
 
@@ -31,6 +32,8 @@ import pandas as pd
 
 from src.modeling import sha256_file
 from src.preprocessing import SUPPORTING_FILES, normalize_symptom
+
+logger = logging.getLogger(__name__)
 
 RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
 
@@ -155,7 +158,10 @@ def _read_csv(path):
     # must degrade to "nothing to show", never fail the check it decorates.
     try:
         return pd.read_csv(path)
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        # Logged once per file (callers cache), so an incomplete deployment
+        # is visible to whoever runs the app.
+        logger.warning("Supporting file %s unavailable: %s", path, exc)
         return None
 
 

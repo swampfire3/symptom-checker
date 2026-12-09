@@ -28,19 +28,27 @@ class CheckError(Exception):
         self.selected = selected
 
 
-def _render_index(**context):
-    try:
-        symptoms = predictor.symptoms
-        model_available = True
-    except ModelNotReadyError:
-        symptoms = []
-        model_available = False
+def _render_index(symptoms=None, **context):
+    # After a check, the caller passes the symptom list from the same bundle
+    # that scored it, so a retrain mid-request cannot mix two models.
+    model_available = True
+    if symptoms is None:
+        try:
+            symptoms = predictor.symptoms
+        except ModelNotReadyError:
+            symptoms = []
+            model_available = False
     return render_template(
         "index.html",
         symptoms=symptoms,
         model_available=model_available,
         **context,
     )
+
+
+# The model has 131 symptoms; anything far beyond that is not a real check,
+# and an unbounded list would let one request tie up a worker.
+MAX_SYMPTOMS = 200
 
 
 def _read_symptoms():
@@ -54,6 +62,8 @@ def _read_symptoms():
         selected = [selected]
     if not isinstance(selected, list) or not selected:
         raise CheckError("Select at least one symptom.", 400)
+    if len(selected) > MAX_SYMPTOMS:
+        raise CheckError(f"Select at most {MAX_SYMPTOMS} symptoms.", 400)
     return selected
 
 
@@ -112,6 +122,7 @@ def _run_check(selected):
     return {
         "model_name": analysis["model_name"],
         "trained_at": analysis.get("trained_at"),
+        "symptoms": analysis.get("symptoms"),
         "predictions": predictions,
         "care": care,
         "descriptions": details["descriptions"],
@@ -156,14 +167,14 @@ def predict():
     predictions = result["predictions"]
     shown = {
         key: value for key, value in result.items()
-        if key not in ("model_name", "trained_at")
+        if key not in ("model_name", "trained_at", "symptoms")
     }
     if request.is_json:
         return jsonify(
             prediction=predictions[0]["label"] if predictions else None,
             **shown,
         )
-    return _render_index(selected_symptoms=selected, **shown)
+    return _render_index(symptoms=result["symptoms"], selected_symptoms=selected, **shown)
 
 
 @app.post("/report")

@@ -203,3 +203,46 @@ def test_concurrent_loads_share_one_bundle(tmp_path):
         thread.join()
     assert len({id(bundle) for bundle in seen}) == 1
     assert predictor._cached[1] is seen[0]
+
+
+# Sourcery on #12.
+
+@pytest.mark.parametrize("route", ["/predict", "/report"])
+def test_oversized_symptom_lists_are_rejected(client, monkeypatch, route):
+    monkeypatch.setattr(app_module, "predictor", Stub(label="Migraine", probability=0.9))
+    response = client.post(route, json={"symptoms": ["cough"] * (app_module.MAX_SYMPTOMS + 1)})
+    assert response.status_code == 400
+    assert "at most" in response.get_json()["error"]
+
+
+def test_result_page_uses_the_symptom_list_of_the_scoring_bundle(client, monkeypatch):
+    class Snapshot(Stub):
+        symptoms = ["from_a_newer_model"]
+
+        def analyze(self, selected_symptoms, k=3, **_):
+            return {**super().analyze(selected_symptoms, k), "symptoms": ["cough", "snapshot_only"]}
+
+    monkeypatch.setattr(app_module, "predictor", Snapshot(label="Migraine", probability=0.9))
+    body = client.post("/predict", data={"symptoms": ["cough"]}).get_data(as_text=True)
+    assert "snapshot_only" in body
+    assert "from_a_newer_model" not in body
+
+
+def test_missing_supporting_file_is_logged(tmp_path, caplog):
+    with caplog.at_level("WARNING", logger="src.disease_info"):
+        assert DiseaseInfo(tmp_path).description("Migraine") is None
+    assert "unavailable" in caplog.text
+
+
+def test_pdf_footer_prints_the_real_page_count():
+    from datetime import datetime, timezone
+
+    result = {
+        "model_name": "random_forest", "trained_at": None,
+        "predictions": [{"label": "Migraine", "probability": 0.9}],
+        "care": {"kind": "specialty", "title": "t", "message": "m", "caveat": "c", "specialty": "Neurology"},
+        "descriptions": {}, "precautions": None, "severity": None, "explanation": None, "followups": None,
+    }
+    pdf = build_report_pdf(["cough"], result, datetime.now(timezone.utc), compress=False)
+    assert b"{nb}" not in pdf
+    assert b"(Page 1 of ) Tj (1) Tj" in pdf
