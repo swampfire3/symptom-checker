@@ -112,6 +112,18 @@ The response keeps `prediction` as the top label for compatibility and adds `pre
 
 Three more keys carry the supporting information: `descriptions` maps each ranked label to its description; `precautions` is `{"label", "items", "note"}` or `null` when the gate withholds tips; and `severity` is `{"level", "max_weight", "total", "scored", "unscored", "note"}` or `null` when no selected symptom has a weight or the result is an emergency.
 
+## Model dashboard
+
+Open `/dashboard` (linked from the checker's header) to see how the model in use was trained and tested. Everything on the page is read from the saved bundle, so it always matches the model the checker is using:
+
+- **Dataset audit** — CSV rows, duplicates removed, unique patterns, diseases, and symptoms;
+- **Model comparison** — cross-validation accuracy for every candidate, with the chosen model highlighted and a table view;
+- **Holdout test** — accuracy, macro F1, rows tested, misclassified rows, and per-disease precision, recall, and F1;
+- **Confusion matrix** — a heatmap of true against predicted labels;
+- **Most important symptoms** — the top 15 random-forest feature importances (hidden for models that do not expose them).
+
+Without a trained bundle the page shows the same setup message as the checker.
+
 For a one-page run sheet to share with teammates, see [`docs/DEMO.md`](docs/DEMO.md).
 
 ## Tests
@@ -124,13 +136,14 @@ GitHub Actions runs the same test suite on Python 3.12 and 3.14 for every push t
 
 ## Project map
 
-- `app.py`: Flask page and prediction endpoint.
+- `app.py`: Flask pages (checker and dashboard) and prediction endpoint.
 - `src/preprocessing.py`: dataset checks, normalization, and duplicate audits.
 - `src/modeling.py`: candidate models, cross-validation, holdout evaluation, and bundle validation.
 - `src/predictor.py`: model loading, input conversion, and top-3 probability support.
 - `src/specialties.py`: editorial condition-to-specialty mapping and the confidence gate.
 - `src/care.py`: interface copy for each care-gate outcome.
 - `src/disease_info.py`: descriptions, filtered precautions, and severity from the supporting CSVs.
+- `src/dashboard.py`: view data for the `/dashboard` page, read from the saved bundle.
 - `scripts/reliability_eval.py`: regenerates the care-layer reliability tables.
 - `docs/reliability.md`: measured coverage, accuracy, and the chosen thresholds.
 - `docs/DEMO.md`: one-page run sheet for teammates and reviewers.
