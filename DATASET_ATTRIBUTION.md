@@ -82,8 +82,10 @@ changes only what is shown, never the files:
   (`Dimorphic hemorrhoids(piles)`) is mapped to it by an explicit alias;
 - the severity row `foul_smell_ofurine` is mapped to `foul_smell_of_urine`,
   and the non-symptom row `prognosis` is ignored;
-- precautions that recommend medicines, vaccines, home or herbal remedies, or
-  unsupported diet rules are removed by a listed block list, and a few
+- only precautions on a listed allow list of general care are shown, so
+  medicines, vaccines, home or herbal remedies, and diet rules never appear;
+- where a symptom has two severity weights (`fluid_overload`: 6 and 4), the
+  higher one is used; and a few
   spelling mistakes are corrected for display.
 
 The training workflow removes 4,616 duplicate rows before splitting and

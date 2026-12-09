@@ -14,9 +14,11 @@ Safety rules:
   attached. Urgent-care results get no tips either: the dataset's tips for
   those labels include rehab advice such as "exercise", and the urgent-care
   message must stay the only thing to act on.
-- Precautions that recommend a medicine, a vaccine, or a home or herbal remedy
-  are removed. The dataset's list was not clinically reviewed, and this demo
-  must not suggest treatment.
+- Precautions are shown only if they are on an explicit allow list of general
+  care (seeing a clinician, rest, fluids, hygiene, simple positions). Medicines,
+  vaccines, home or herbal remedies, and diet rules never appear, including any
+  added to the CSV later. The dataset's list was not clinically reviewed, and
+  this demo must not suggest treatment.
 - The severity level is the dataset's own 1-7 symptom weight. It is not a
   triage score, and a low level is never presented as reassurance. The app
   hides it on urgent-care results so a "low" band cannot undercut them.
@@ -27,6 +29,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.modeling import sha256_file
 from src.preprocessing import SUPPORTING_FILES, normalize_symptom
 
 RAW_DIR = Path(__file__).resolve().parents[1] / "data" / "raw"
@@ -44,40 +47,53 @@ SYMPTOM_ALIASES = {
 # Rows in the severity file that are not symptoms.
 IGNORED_SYMPTOMS = frozenset({"prognosis"})
 
-# Lower-cased precaution text that is never shown: medicines and treatments,
-# vaccines, herbal or home remedies, and unsupported diet rules.
-BLOCKED_PRECAUTIONS = frozenset({
-    # medicines and treatments
-    "acetaminophen",
-    "anti itch medicine",
-    "antiboitic therapy",
-    "apply calamine",
-    "chew or swallow asprin",
-    "medication",
-    "stop taking drug",
-    "take otc pain reliver",
-    "take radioactive iodine treatment",
-    "use antibiotics",
-    "use oinments",
-    # vaccines
-    "take vaccine",
-    "vaccination",
-    # herbal, home, and alternative remedies
-    "consume alovera juice",
-    "consume milk thistle",
-    "consume neem leaves",
-    "consume probiotic food",
-    "consume witch hazel",
-    "drink cranberry juice",
-    "drink papaya leaf juice",
-    "take probiotics",
-    "try acupuncture",
-    "use detol or neem in bathing water",
-    "use lemon balm",
-    "use neem in bathing",
-    # unsupported diet rules
-    "avoid non veg food",
-    "eliminate milk",
+# Lower-cased precaution text that MAY be shown. Everything else in the
+# dataset's list is hidden, so a new or unreviewed tip never appears by
+# default. Only general care is allowed: seeking care, rest and fluids,
+# hygiene and protection, and simple non-treatment first-aid positions.
+# Medicines, vaccines, home or herbal remedies, and diet rules are excluded.
+ALLOWED_PRECAUTIONS = frozenset({
+    # seeking care
+    "call ambulance",
+    "consult doctor",
+    "consult nearest hospital",
+    "follow up",
+    "seek help",
+    # rest, fluids, and general health
+    "drink plenty of water",
+    "eat healthy",
+    "exercise",
+    "get proper sleep",
+    "have balanced diet",
+    "keep calm",
+    "keep hydrated",
+    "limit alcohol",
+    "maintain healthy weight",
+    "meditation",
+    "reduce stress",
+    "relax",
+    "rest",
+    "stop alcohol consumption",
+    # hygiene and protection
+    "avoid open cuts",
+    "avoid public places",
+    "cover mouth",
+    "keep infected area dry",
+    "keep mosquitos away",
+    "keep mosquitos out",
+    "use clean cloths",
+    "wash hands through",
+    "wash hands with warm soapy water",
+    "wear ppe if possible",
+    # simple positions and breathing, no treatment
+    "avoid abrupt head movment",
+    "avoid lying down after eating",
+    "avoid sudden change in body",
+    "get away from trigger",
+    "lie down",
+    "lie down on side",
+    "switch to loose cloothing",
+    "take deep breaths",
 })
 
 # Spelling fixes for display only, keyed by lower-cased source text.
@@ -100,8 +116,8 @@ DISPLAY_FIXES = {
 PRECAUTION_KINDS = frozenset({"specialty"})
 
 PRECAUTION_NOTE = (
-    "General tips copied from the dataset, with medicines, vaccines, and home "
-    "remedies removed. Not medical advice: follow a clinician's guidance."
+    "General-care tips from the dataset; medicines, remedies, and diet rules "
+    "are never shown. Not medical advice: follow a clinician's guidance."
 )
 SEVERITY_NOTE = (
     "Uses the dataset's 1-7 weight for each selected symptom. It is not a "
@@ -128,7 +144,7 @@ def _clean_precaution(value):
         return None
     text = " ".join(value.split())
     key = text.lower()
-    if not text or key in BLOCKED_PRECAUTIONS:
+    if not text or key not in ALLOWED_PRECAUTIONS:
         return None
     text = DISPLAY_FIXES.get(key, text)
     return text[0].upper() + text[1:]
@@ -192,8 +208,30 @@ class DiseaseInfo:
             name = normalize_symptom(symptom)
             name = SYMPTOM_ALIASES.get(name, name)
             if name and name not in IGNORED_SYMPTOMS:
-                result[name] = int(weight)
+                # Some symptoms are listed twice with different weights
+                # (fluid_overload: 6 and 4). Keep the higher one, so the
+                # band is never understated.
+                result[name] = max(result.get(name, 0), int(weight))
         return result
+
+    @cached_property
+    def dataset_sha256(self):
+        """SHA-256 of the dataset these files belong to, or None if unreadable."""
+        try:
+            return sha256_file(self.raw_dir / "dataset.csv")
+        except OSError:
+            return None
+
+    def matches(self, model_dataset_sha256):
+        """Whether this metadata describes the dataset a model was trained on.
+
+        A model trained with ``--data`` on another dataset must not be shown
+        this dataset's descriptions, tips, or weights. Bundles without a
+        recorded hash are trusted, as before.
+        """
+        if model_dataset_sha256 is None:
+            return True
+        return model_dataset_sha256 == self.dataset_sha256
 
     @property
     def labels(self):

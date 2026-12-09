@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from src.disease_info import (
-    BLOCKED_PRECAUTIONS,
+    ALLOWED_PRECAUTIONS,
     DiseaseInfo,
     severity_level,
 )
@@ -40,7 +40,7 @@ def test_description_strips_label_whitespace(tmp_path):
     assert info.description("Gamma") is None
 
 
-def test_precautions_drop_blocked_blank_and_duplicate_items(tmp_path):
+def test_precautions_keep_only_allowed_unique_items(tmp_path):
     info = write_sidecars(tmp_path)
     assert info.precautions("Alpha") == ["Rest"]
     assert info.precautions("Beta") == ["Consult doctor", "Drink plenty of water"]
@@ -125,21 +125,22 @@ def real_info():
     return DiseaseInfo(RAW_DIR)
 
 
-def test_every_blocked_precaution_exists_in_the_dataset():
-    # Guards against the block list silently going stale if the CSV changes.
+def test_every_allowed_precaution_exists_in_the_dataset():
+    # Guards against typos in the allow list: each entry must match real text.
     raw = pd.read_csv(RAW_DIR / "symptom_precaution.csv").drop(columns="Disease")
     present = {
         str(value).strip().lower()
         for value in raw.to_numpy().ravel()
         if isinstance(value, str) and value.strip()
     }
-    assert set(BLOCKED_PRECAUTIONS) <= present
+    assert set(ALLOWED_PRECAUTIONS) <= present
 
 
 def test_real_dataset_hides_treatment_advice():
     info = real_info()
     shown = {item.lower() for label in info.labels for item in info.precautions(label)}
-    for blocked in ("use antibiotics", "medication", "chew or swallow asprin",
+    for blocked in ("increase vitamin c intake", "salt baths", "avoid fatty spicy food",
+                    "drink sugary drinks", "use antibiotics", "medication", "chew or swallow asprin",
                     "take radioactive iodine treatment", "try acupuncture",
                     "take probiotics"):
         assert blocked not in shown
@@ -161,3 +162,42 @@ def test_real_dataset_covers_every_model_label():
 def test_real_dataset_weights_the_misspelled_urine_symptom():
     result = real_info().severity(["foul_smell_of_urine"])
     assert result["scored"] == [{"symptom": "foul_smell_of_urine", "weight": 5}]
+
+
+def test_only_allowed_tips_are_ever_shown():
+    from src.disease_info import DISPLAY_FIXES
+
+    allowed_display = {
+        DISPLAY_FIXES.get(item, item).lower() for item in ALLOWED_PRECAUTIONS
+    }
+    info = real_info()
+    for label in info.labels:
+        for item in info.precautions(label):
+            assert item.lower() in allowed_display, (label, item)
+
+
+def test_uti_tips_no_longer_include_a_vitamin_remedy():
+    assert real_info().precautions("Urinary tract infection") == ["Drink plenty of water"]
+
+
+def test_duplicate_severity_rows_keep_the_higher_weight(tmp_path):
+    info = write_sidecars(
+        tmp_path,
+        severity={"Symptom": ["fluid_overload", "fluid overload"], "weight": [6, 4]},
+    )
+    result = info.severity(["fluid_overload"])
+    assert result["max_weight"] == 6
+    assert result["level"] == "high"
+
+
+def test_real_fluid_overload_weight_is_six():
+    assert real_info().severity(["fluid_overload"])["max_weight"] == 6
+
+
+def test_metadata_matches_only_its_own_dataset(tmp_path):
+    (tmp_path / "dataset.csv").write_text("Disease,Symptom_1\nAlpha,cough\n")
+    info = write_sidecars(tmp_path)
+    assert info.matches(None) is True
+    assert info.matches(info.dataset_sha256) is True
+    assert info.matches("0" * 64) is False
+    assert DiseaseInfo(tmp_path / "missing").matches("0" * 64) is False
