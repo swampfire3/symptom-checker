@@ -186,6 +186,27 @@
           </section>
         {% endif %}
 
+        {% if explanation and explanation.contributions %}
+          <details class="explain"{% if not care or care.kind != 'emergency' %} open{% endif %}>
+            <summary><h3>Why {{ explanation.label }}?</h3></summary>
+            <p class="hint">How the score of {{ (explanation.score * 100)|round(1) }}% changes if you untick each symptom.</p>
+            <ul class="contribution-list">
+            {% for item in explanation.contributions %}
+              {% set direction = 'up' if item.delta > 0 else ('down' if item.delta < 0 else 'flat') %}
+              <li class="contribution contribution-{{ direction }}" title="Without {{ item.symptom|replace('_', ' ')|title }}: {{ (item.without * 100)|round(1) }}%">
+                <span class="contribution-name">{{ item.symptom|replace('_', ' ')|title }}</span>
+                <span class="contribution-track" aria-hidden="true">
+                  <span class="half half-down">{% if direction == 'down' %}<span class="fill" style="width: {{ (item.width * 100)|round(1) }}%"></span>{% endif %}</span>
+                  <span class="half half-up">{% if direction == 'up' %}<span class="fill" style="width: {{ (item.width * 100)|round(1) }}%"></span>{% endif %}</span>
+                </span>
+                <span class="contribution-value">{{ item.delta|pts }}</span>
+              </li>
+            {% endfor %}
+            </ul>
+            <p class="section-note">Points are the drop in the model's score when that one symptom is removed. Negative means the label would score higher without it. This shows how the model reacts, not medical reasoning, and the points do not add up to the total because symptoms interact.</p>
+          </details>
+        {% endif %}
+
         {% if not care and not predictions %}
           <div class="empty-state">
             <p class="empty-title">No result yet</p>

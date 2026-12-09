@@ -6,6 +6,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
+from src.explain import explain_prediction
 from src.modeling import validate_bundle
 from src.preprocessing import normalize_symptom
 
@@ -94,16 +95,24 @@ class Predictor:
         return self._top_predictions(self._load(), selected_symptoms, k)
 
     def analyze(self, selected_symptoms, k=3):
-        """Return predictions and the model name from one loaded bundle.
+        """Return predictions, the model name, and a leave-one-out explanation
+        of the top label, all from one loaded bundle.
 
         Reading both from the same snapshot keeps a caller from pairing scores
         with metadata from a different bundle if the file is replaced between
         two separate loads.
         """
         bundle = self._load()
+        predictions = self._top_predictions(bundle, selected_symptoms, k)
+        explanation = None
+        if predictions and predictions[0]["probability"] is not None:
+            explanation = explain_prediction(
+                bundle, selected_symptoms, predictions[0]["label"]
+            )
         return {
             "model_name": str(bundle["model_name"]),
-            "predictions": self._top_predictions(bundle, selected_symptoms, k),
+            "predictions": predictions,
+            "explanation": explanation,
         }
 
     @staticmethod

@@ -946,6 +946,90 @@ fieldset {
   font-variant-numeric: tabular-nums;
 }
 
+/* Prediction explanation: diverging bars around a centre line */
+.explain {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--pill-border);
+  border-radius: var(--radius-md);
+  background: var(--pill-bg);
+}
+
+.explain summary {
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.explain summary h3 {
+  display: inline;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.explain .hint {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.contribution-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contribution {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) 4rem;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+}
+
+.contribution-track {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 12px;
+}
+
+.half {
+  display: flex;
+  height: 100%;
+}
+
+.half-down {
+  justify-content: flex-end;
+  border-right: 1px solid color-mix(in srgb, var(--overlay) 70%, transparent);
+}
+
+.half .fill {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+}
+
+.half-up .fill {
+  border-radius: 0 4px 4px 0;
+  background: var(--blue);
+}
+
+.half-down .fill {
+  border-radius: 4px 0 0 4px;
+  background: var(--peach);
+}
+
+.contribution-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.contribution-flat .contribution-value,
+.contribution-flat .contribution-name {
+  color: var(--subtext);
+}
+
 /* Navigation */
 .nav-link {
   color: inherit;
