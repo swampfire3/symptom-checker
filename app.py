@@ -12,6 +12,16 @@ predictor = Predictor()
 disease_info = DiseaseInfo()
 
 
+@app.template_filter("pts")
+def format_points(delta):
+    """Format a score change (0-1 scale) as signed percentage points."""
+    points = float(delta) * 100
+    text = f"{abs(points):.0f}" if abs(points) >= 1 else f"{abs(points):.1f}"
+    if text in ("0", "0.0"):
+        return "0 pts"
+    return f"{'+' if points > 0 else '\u2212'}{text} pts"
+
+
 def _render_index(**context):
     try:
         symptoms = predictor.symptoms
@@ -59,6 +69,7 @@ def predict():
     try:
         analysis = predictor.analyze(selected, k=3)
         predictions = analysis["predictions"]
+        explanation = analysis.get("explanation")
         care = build_care(predictions, analysis["model_name"])
         details = disease_info.details(predictions, care)
         # A "low" severity band must never sit beside an urgent-care message.
@@ -82,6 +93,7 @@ def predict():
             descriptions=details["descriptions"],
             precautions=details["precautions"],
             severity=severity,
+            explanation=explanation,
         )
     return _render_index(
         selected_symptoms=selected,
@@ -90,6 +102,7 @@ def predict():
         descriptions=details["descriptions"],
         precautions=details["precautions"],
         severity=severity,
+        explanation=explanation,
     )
 
 
