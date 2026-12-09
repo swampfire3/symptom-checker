@@ -7,6 +7,7 @@ import joblib
 import pandas as pd
 
 from src.explain import explain_prediction
+from src.followup import suggest_followups
 from src.modeling import validate_bundle
 from src.preprocessing import normalize_symptom
 
@@ -95,8 +96,9 @@ class Predictor:
         return self._top_predictions(self._load(), selected_symptoms, k)
 
     def analyze(self, selected_symptoms, k=3):
-        """Return predictions, the model name, and a leave-one-out explanation
-        of the top label, all from one loaded bundle.
+        """Return predictions, the model name, a leave-one-out explanation of
+        the top label, and follow-up symptom suggestions, all from one loaded
+        bundle.
 
         Reading both from the same snapshot keeps a caller from pairing scores
         with metadata from a different bundle if the file is replaced between
@@ -113,6 +115,7 @@ class Predictor:
             "model_name": str(bundle["model_name"]),
             "predictions": predictions,
             "explanation": explanation,
+            "followups": suggest_followups(bundle, selected_symptoms, predictions),
         }
 
     @staticmethod
