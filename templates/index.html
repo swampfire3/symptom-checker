@@ -231,6 +231,16 @@
           </details>
         {% endif %}
 
+        {% if predictions %}
+          <form class="report-form" action="{{ url_for('report') }}" method="post">
+            {% for symptom in selected_symptoms|default([]) %}
+              <input type="hidden" name="symptoms" value="{{ symptom }}">
+            {% endfor %}
+            <button class="ghost-button report-button" type="submit">Download PDF report</button>
+            <p class="section-note">A PDF of this result, built on request. Nothing is saved on the server.</p>
+          </form>
+        {% endif %}
+
         {% if not care and not predictions %}
           <div class="empty-state">
             <p class="empty-title">No result yet</p>

@@ -65,3 +65,13 @@ def explain_prediction(bundle, selected_symptoms, label):
     for item in contributions:
         item["width"] = abs(item["delta"]) / peak
     return {"label": label, "score": full, "contributions": contributions}
+
+
+def format_points(delta):
+    """Format a score change (0-1 scale) as signed percentage points."""
+    points = float(delta) * 100
+    text = f"{abs(points):.0f}" if abs(points) >= 1 else f"{abs(points):.1f}"
+    if text in ("0", "0.0"):
+        return "0 pts"
+    sign = "+" if points > 0 else "−"
+    return f"{sign}{text} pts"

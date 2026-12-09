@@ -946,6 +946,17 @@ fieldset {
   font-variant-numeric: tabular-nums;
 }
 
+/* PDF report */
+.report-form {
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--pill-border);
+}
+
+.report-button {
+  width: 100%;
+}
+
 /* Follow-up symptom suggestions */
 .followups {
   margin-top: 1rem;

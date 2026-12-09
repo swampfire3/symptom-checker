@@ -56,6 +56,7 @@ Below the panel:
 
 - **General tips** — filtered dataset precautions, only in the specialist state (try the Urology case)
 - **Symptom severity** — 7-step meter from the highest dataset weight among the selected symptoms; hidden on urgent-care results
+- **Download PDF report** — at the bottom of any result. Try it on the Urology case: the PDF has the disclaimer, symptoms, result, scores, explanation, tips, severity, and descriptions. On the urgent-care case it leaves out tips and severity, as the page does
 - **Did you also have…?** — on uncertain results only. Try `High Fever` + `Cough` (Bronchial Asthma 36%), then click **Add** on `Mucoid Sputum`: it jumps to 62% and Pulmonology appears
 - **What is…?** — expand under any ranked label for its description
 - **Why …?** — each symptom's push on the top label, found by removing it and re-scoring. Try `High Fever` + `Cough` + `Headache` + `Vomiting`: headache pushes toward brain hemorrhage (+15) while fever (−13) and cough (−8) pull away from it
@@ -87,7 +88,7 @@ The response contains `prediction`, ranked `predictions`, and a `care` object wi
 | Port 5000 already in use | `.venv/bin/flask --app app run --port 5055` |
 | No JavaScript | Checkboxes, form, validation, and results still work; search, tray, and theme toggle are hidden |
 | Native Windows | Follow the manual commands in the README instead of `make` |
-| Want to verify the code | `make test` → 156 tests |
+| Want to verify the code | `make test` → 172 tests |
 
 ## Safety note
 
