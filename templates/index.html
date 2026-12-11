@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="An educational symptom checker demo. Not a medical device.">
-  <title>Educational Symptom Checker</title>
+  <meta name="description" content="HumanAware is an educational, confidence-gated symptom checker demo. Not a medical device.">
+  <title>HumanAware · Confidence-gated symptom checker</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script>
     (function () {
       const root = document.documentElement;
       root.classList.add("js");
       try {
-        const saved = localStorage.getItem("symptom-checker-theme");
+        const saved = localStorage.getItem("humanaware-theme");
         if (saved === "light" || saved === "dark") {
           root.dataset.theme = saved;
         }
@@ -32,8 +32,8 @@
   <div class="shell">
     <header class="masthead">
       <div class="masthead-copy">
-        <p class="eyebrow">Educational project · <a class="nav-link" href="{{ url_for('dashboard') }}">Model dashboard →</a></p>
-        <h1>Symptom checker</h1>
+        <p class="eyebrow">HumanAware · Educational project · <a class="nav-link" href="{{ url_for('dashboard') }}">Model dashboard →</a></p>
+        <h1>HumanAware</h1>
         <p class="tagline">Pick symptoms, see the model's top dataset labels, and get an editorial “which specialist” suggestion only when the score clears the confidence gate.</p>
       </div>
       <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme" title="Toggle colour theme">

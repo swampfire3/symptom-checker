@@ -2,7 +2,7 @@
   "use strict";
 
   const root = document.documentElement;
-  const storageKey = "symptom-checker-theme";
+  const storageKey = "humanaware-theme";
   const themeToggle = document.querySelector("[data-theme-toggle]");
 
   const currentTheme = () => (root.dataset.theme === "light" ? "light" : "dark");

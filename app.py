@@ -1,4 +1,4 @@
-"""Flask web application for the educational symptom checker."""
+"""Flask web application for HumanAware, an educational symptom checker."""
 
 from datetime import datetime
 from io import BytesIO

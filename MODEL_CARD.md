@@ -1,4 +1,6 @@
-# Model card: educational symptom checker
+# Model card: HumanAware
+
+HumanAware: A Human-Centred, Uncertainty-Aware Symptom Checker with Confidence-Gated Guidance.
 
 ## Overview
 
