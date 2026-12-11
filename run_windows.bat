@@ -1,5 +1,5 @@
 @echo off
-rem Set up and start the Educational Symptom Checker on Windows.
+rem Set up and start HumanAware on Windows.
 rem Double-click this file, or run it from Command Prompt or PowerShell.
 rem First run: creates .venv, installs the pinned packages, and trains the
 rem model (a few minutes). Later runs start the app straight away.
@@ -41,7 +41,7 @@ if not exist "models\symptom_disease_model.joblib" (
 )
 
 echo.
-echo Symptom checker running at http://127.0.0.1:5000
+echo HumanAware running at http://127.0.0.1:5000
 echo Open that address in your browser. Press Ctrl+C here to stop.
 echo.
 ".venv\Scripts\python.exe" -m flask --app app run

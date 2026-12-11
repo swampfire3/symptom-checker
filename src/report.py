@@ -16,14 +16,14 @@ from fpdf.enums import XPos, YPos
 from src.explain import format_points
 from src.preprocessing import normalize_symptom
 
-TITLE = "Educational Symptom Checker - Report"
+TITLE = "HumanAware - Symptom Check Report"
 DISCLAIMER = (
     "This is a student demonstration, not a diagnosis or medical advice. Do not "
     "use it to make healthcare decisions. Contact a qualified healthcare "
     "professional about health concerns, and seek emergency help for urgent "
     "symptoms."
 )
-FOOTER = "Educational demo only - not medical advice."
+FOOTER = "HumanAware - educational demo, not medical advice."
 EXPLANATION_NOTE = (
     "Points are the drop in the model's score when that one symptom is removed. "
     "This shows how the model reacts, not medical reasoning."
@@ -161,7 +161,7 @@ def build_report_pdf(
     pdf.set_margins(18, 16, 18)
     pdf.set_auto_page_break(auto=True, margin=20)
     pdf.set_title(TITLE)
-    pdf.set_creator("Educational Symptom Checker")
+    pdf.set_creator("HumanAware")
     pdf.add_page()
     out = _Writer(pdf)
 

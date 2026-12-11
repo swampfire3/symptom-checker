@@ -4,17 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="How the educational symptom checker's model was trained and evaluated.">
-  <title>Model dashboard · Educational Symptom Checker</title>
+  <meta name="description" content="How the HumanAware model was trained and evaluated.">
+  <title>Model dashboard · HumanAware</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script>
     (function () {
       const root = document.documentElement;
       root.classList.add("js");
       try {
-        const saved = localStorage.getItem("symptom-checker-theme");
-        if (saved === "light" || saved === "dark") {
-          root.dataset.theme = saved;
+        const saved = localStorage.getItem("humanaware-theme");
+        const legacy = localStorage.getItem("symptom-checker-theme");
+        const theme = saved || legacy;
+        if (theme === "light" || theme === "dark") {
+          root.dataset.theme = theme;
+        }
+        if (!saved && (theme === "light" || theme === "dark")) {
+          localStorage.setItem("humanaware-theme", theme);
+          localStorage.removeItem("symptom-checker-theme");
         }
       } catch (error) {
         // Storage can be unavailable; the default theme still applies.
@@ -32,7 +38,7 @@
   <div class="shell">
     <header class="masthead">
       <div class="masthead-copy">
-        <p class="eyebrow"><a class="nav-link" href="{{ url_for('index') }}">← Back to the checker</a></p>
+        <p class="eyebrow">HumanAware · <a class="nav-link" href="{{ url_for('index') }}">← Back to the checker</a></p>
         <h1>Model dashboard</h1>
         <p class="tagline">How the model behind the checker was trained and tested. Every number on this page is read from the saved model bundle.</p>
       </div>

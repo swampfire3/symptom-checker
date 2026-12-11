@@ -2,8 +2,21 @@
   "use strict";
 
   const root = document.documentElement;
-  const storageKey = "symptom-checker-theme";
+  const storageKey = "humanaware-theme";
+  const legacyStorageKey = "symptom-checker-theme";
   const themeToggle = document.querySelector("[data-theme-toggle]");
+
+  try {
+    if (!localStorage.getItem(storageKey)) {
+      const legacy = localStorage.getItem(legacyStorageKey);
+      if (legacy === "light" || legacy === "dark") {
+        localStorage.setItem(storageKey, legacy);
+        localStorage.removeItem(legacyStorageKey);
+      }
+    }
+  } catch (error) {
+    // Storage can be unavailable; the default theme still applies.
+  }
 
   const currentTheme = () => (root.dataset.theme === "light" ? "light" : "dark");
 

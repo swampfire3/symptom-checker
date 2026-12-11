@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Set up and start the Educational Symptom Checker on Linux (or macOS).
+# Set up and start HumanAware on Linux (or macOS).
 # Run it with:  ./run_linux.sh   (or: bash run_linux.sh)
 # First run: creates .venv, installs the pinned packages, and trains the
 # model (a few minutes). Later runs start the app straight away.
@@ -39,7 +39,7 @@ if [ ! -f models/symptom_disease_model.joblib ]; then
 fi
 
 echo
-echo "Symptom checker running at http://127.0.0.1:5000"
+echo "HumanAware running at http://127.0.0.1:5000"
 echo "Open that address in your browser. Press Ctrl+C here to stop."
 echo
 exec .venv/bin/python -m flask --app app run

@@ -1,8 +1,8 @@
-# Educational Symptom Checker — Demo Run Sheet
+# HumanAware — Demo Run Sheet
 
 **For teammates and reviewers · about 5 minutes**
 
-A Flask demo that ranks dataset disease labels from selected symptoms and adds a confidence-gated care suggestion. It is an educational project, **not a medical device**.
+HumanAware is a Flask demo that ranks dataset disease labels from selected symptoms and adds a confidence-gated care suggestion. It is an educational project, **not a medical device**.
 
 Repo: <https://github.com/swampfire3/symptom-checker>
 

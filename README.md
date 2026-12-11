@@ -1,8 +1,8 @@
-# Educational AI Symptom Checker
+# HumanAware: A Human-Centred, Uncertainty-Aware Symptom Checker with Confidence-Gated Guidance
 
 [![Tests](https://github.com/swampfire3/symptom-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/swampfire3/symptom-checker/actions/workflows/tests.yml)
 
-A student project that demonstrates a tree-based classifier behind a Flask interface. Training compares several models and saves a random-forest bundle by default. On top of the ranked labels it adds a confidence-gated, editorial "which specialist" panel that abstains when the model is unsure. **It is not a medical device and must not be used to diagnose, treat, or rule out illness.**
+HumanAware is a student project that demonstrates a tree-based classifier behind a Flask interface. Training compares several models and saves a random-forest bundle by default. On top of the ranked labels it adds a confidence-gated, editorial "which specialist" panel that abstains when the model is unsure. **It is not a medical device and must not be used to diagnose, treat, or rule out illness.**
 
 ## Quickstart
 
@@ -110,7 +110,7 @@ The results also draw on the dataset's supporting CSVs, through `src/disease_inf
 - **Why this label?** — for the top label, each selected symptom's contribution in percentage points, found by re-scoring with that one symptom removed (leave-one-out). Blue bars push the label up, peach bars pull it down. It describes how the model reacts, not medical reasoning, and is collapsed on urgent-care results.
 - **Symptom severity** — a 7-step meter set by the highest dataset weight (1–7) among the selected symptoms: 1–3 low, 4–5 moderate, 6–7 high, with a per-symptom breakdown. It is not a triage score. It is hidden in the **emergency** state, and when the top label is an urgent-care condition that scored below the emergency gate, so a "low" band never sits beside an urgent-care message.
 
-The page also has a symptom search box, a removable tray of selected symptoms, and a Catppuccin dark/light theme toggle (stored under `symptom-checker-theme` in `localStorage`). Search and the tray are progressive enhancements: the checkboxes, form, and results work without JavaScript. Validation errors stay on the page so selections can be corrected. Debug mode is for local development only.
+The page also has a symptom search box, a removable tray of selected symptoms, and a Catppuccin dark/light theme toggle (stored under `humanaware-theme` in `localStorage`). Search and the tray are progressive enhancements: the checkboxes, form, and results work without JavaScript. Validation errors stay on the page so selections can be corrected. Debug mode is for local development only.
 
 For a JSON response:
 
