@@ -13,8 +13,14 @@
       root.classList.add("js");
       try {
         const saved = localStorage.getItem("humanaware-theme");
-        if (saved === "light" || saved === "dark") {
-          root.dataset.theme = saved;
+        const legacy = localStorage.getItem("symptom-checker-theme");
+        const theme = saved || legacy;
+        if (theme === "light" || theme === "dark") {
+          root.dataset.theme = theme;
+        }
+        if (!saved && (theme === "light" || theme === "dark")) {
+          localStorage.setItem("humanaware-theme", theme);
+          localStorage.removeItem("symptom-checker-theme");
         }
       } catch (error) {
         // Storage can be unavailable; the default theme still applies.

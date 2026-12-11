@@ -67,7 +67,7 @@ def test_report_is_a_pdf_with_every_section():
     pdf = render(result())
     assert pdf.startswith(b"%PDF")
     for text in (
-        b"HumanAware", b"Not medical advice", b"Symptoms entered (2)",
+        b"HumanAware - Symptom Check Report", b"Not medical advice", b"Symptoms entered (2)",
         b"Bladder Discomfort", b"Specialist to read about", b"Urology",
         b"Top dataset labels", b"81.0%", b"Why Urinary tract infection?",
         b"+52 pts", b"-10 pts", b"General tips for Urinary tract infection",
